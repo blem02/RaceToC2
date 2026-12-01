@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DET Race – Prototyp</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; line-height: 1.9; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+  th { background: #f2f2f2; }
+  .me { font-weight: bold; background: #eef6ff; }
+  .text { margin: 18px 0; padding: 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 18px; }
+  .gap { display: inline-block; }
+  .text input {
+    box-sizing: border-box; font: inherit; width: 1.3em; padding: 0; margin: 0 1px; text-align: center;
+    border: 1px solid #888; border-radius: 3px; background: #fafafa;
+  }
+  .text input:focus { outline: 2px solid #2458a6; outline-offset: -2px; }
+  .text input:disabled { opacity: 1; color: inherit; }
+  .text input.ok, .perfect { border-color: #2a9d3f; background: #e6f7e9; }
+  .text input.bad, mark { border-color: #d33; background: #fde8e8; }
+  mark { color: #8c1818; border-radius: 3px; }
+  .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
+  button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  #banner { font-size: 20px; font-weight: bold; margin: 12px 0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1 id="title">DET Race – Read &amp; Complete</h1>
+
+<div id="login">
+  <input id="name" placeholder="Dein Name" maxlength="20">
+  <button id="joinBtn">Beitreten</button>
+</div>
+
+<div id="main" class="hidden">
+  <div id="banner"></div>
+  <table>
+    <thead><tr><th>#</th><th>Name</th><th>Punkte</th></tr></thead>
+    <tbody id="board"></tbody>
+  </table>
+  <button id="startBtn">Spiel starten</button>
+  <section id="exercise" class="hidden">
+    <h2 id="progress"></h2>
+    <p>Ergänze die fehlenden Buchstaben. Jedes richtige Wort zählt einen Punkt.</p>
+    <div id="passage" class="text"></div>
+    <button id="submitBtn">Text abgeben</button>
+    <div id="review" aria-live="polite"></div>
+    <button id="nextBtn" class="hidden"></button>
+  </section>
+  <p id="complete" aria-live="polite"></p>
+</div>
+
+<script>
+let ws, myName = '';
+let passage, gaps, letters, reviewTimer;
+const $ = (id) => document.getElementById(id);
+
+$('joinBtn').onclick = () => {
+  myName = $('name').value.trim() || 'Player';
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'join', name: myName }));
+    $('login').classList.add('hidden');
+    $('main').classList.remove('hidden');
+  };
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+};
+$('startBtn').onclick = () => ws.send(JSON.stringify({ type: 'start' }));
+
+function handle(m) {
+  if (m.type === 'state') renderState(m);
+  if (m.type === 'passage') renderPassage(m);
+  if (m.type === 'result' && m.index === passage?.index) renderResult(m);
+  if (m.type === 'complete') {
+    $('exercise').classList.add('hidden');
+    $('complete').textContent = `Alle Texte abgeschlossen. Deine Punkte: ${m.score}.`;
+  }
+}
+
+function renderState(s) {
+  const body = $('board');
+  body.innerHTML = '';
+  s.players.forEach((p, i) => {
+    const tr = document.createElement('tr');
+    if (p.name === myName) tr.className = 'me';
+    tr.innerHTML = `<td>${i + 1}</td><td></td><td>${p.score} / ${s.target}</td>`;
+    tr.children[1].textContent = p.name;
+    body.appendChild(tr);
+  });
+  const banner = $('banner');
+  $('startBtn').classList.toggle('hidden', s.phase !== 'lobby');
+  if (s.phase === 'finished') {
+    clearInterval(reviewTimer);
+    for (const id of ['title', 'banner', 'exercise', 'complete']) {
+      $(id).classList.add('hidden');
+    }
+    return;
+  }
+  banner.textContent = s.phase === 'lobby'
+    ? 'Warte auf Spieler … Starte, wenn alle da sind.'
+    : `Rennen läuft – wer zuerst ${s.target} Punkte hat, gewinnt!`;
+}
+
+function renderPassage(message) {
+  clearInterval(reviewTimer);
+  passage = message;
+  gaps = [];
+  letters = [];
+  $('passage').replaceChildren();
+  $('review').replaceChildren();
+  $('complete').textContent = '';
+  $('progress').textContent = `Text ${passage.index + 1} von ${passage.total}`;
+  $('exercise').classList.remove('hidden');
+  $('submitBtn').classList.remove('hidden');
+  $('submitBtn').disabled = false;
+  $('nextBtn').classList.add('hidden');
+
+  for (const token of passage.tokens) {
+    if (token.word !== undefined) {
+      $('passage').append(token.word + ' ');
+      continue;
+    }
+
+    const word = document.createElement('span');
+    word.className = 'gap';
+    word.append(token.prefix);
+    const boxes = [];
+    gaps.push(boxes);
+    for (let i = 0; i < token.len; i++) {
+      const input = document.createElement('input');
+      input.maxLength = 1;
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('aria-label', `Wort ${gaps.length}, fehlender Buchstabe ${i + 1} von ${token.len}`);
+      const position = letters.length;
+      input.oninput = () => {
+        input.value = input.value.replace(/[^a-z]/gi, '');
+        if (input.value) (letters[position + 1] || $('submitBtn')).focus();
+      };
+      input.onfocus = () => input.select();
+      input.onkeydown = (event) => {
+        if (event.key === 'Backspace' && !input.value && position > 0) {
+          event.preventDefault();
+          letters[position - 1].focus();
+        }
+      };
+      boxes.push(input);
+      letters.push(input);
+      word.append(input);
+    }
+    word.append(token.after);
+    $('passage').append(word, ' ');
+  }
+  letters[0]?.focus();
+}
+
+$('submitBtn').onclick = () => {
+  $('submitBtn').disabled = true;
+  letters.forEach((input) => { input.disabled = true; });
+  const answers = gaps.map((boxes) => boxes.map((input) => input.value).join(''));
+  ws.send(JSON.stringify({ type: 'submit', index: passage.index, answers }));
+};
+
+function renderResult({ results, reviewMs }) {
+  results.forEach(({ correct }, i) => {
+    gaps[i].forEach((input) => input.classList.add(correct ? 'ok' : 'bad'));
+  });
+  const review = $('review');
+  if (results.every(({ correct }) => correct)) {
+    const perfect = document.createElement('div');
+    perfect.className = 'perfect';
+    perfect.setAttribute('aria-label', 'Alles richtig');
+    perfect.textContent = '✓';
+    review.append(perfect);
+  } else {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Korrigierter Text';
+    const corrected = document.createElement('p');
+    corrected.className = 'text';
+    let index = 0;
+    for (const token of passage.tokens) {
+      if (token.word !== undefined) {
+        corrected.append(token.word + ' ');
+        continue;
+      }
+      const { answer, correct } = results[index++];
+      const word = token.prefix + answer;
+      if (correct) {
+        corrected.append(word);
+      } else {
+        const highlight = document.createElement('mark');
+        highlight.textContent = word;
+        corrected.append(highlight);
+      }
+      corrected.append(token.after + ' ');
+    }
+    review.append(heading, corrected);
+  }
+
+  $('submitBtn').classList.add('hidden');
+  const next = $('nextBtn');
+  next.classList.remove('hidden');
+  const label = passage.index + 1 < passage.total ? 'Nächster Text' : 'Abschließen';
+  const unlockAt = performance.now() + reviewMs;
+  const updateCountdown = () => {
+    const seconds = Math.max(0, Math.ceil((unlockAt - performance.now()) / 1000));
+    next.disabled = seconds > 0;
+    next.textContent = seconds ? `${label} (${seconds} s)` : label;
+    if (!seconds) clearInterval(reviewTimer);
+  };
+  if (reviewMs > 0) reviewTimer = setInterval(updateCountdown, 100);
+  updateCountdown();
+}
+
+$('nextBtn').onclick = () => {
+  $('nextBtn').disabled = true;
+  ws.send(JSON.stringify({ type: 'next', index: passage.index }));
+};
+</script>
+</body>
+</html>

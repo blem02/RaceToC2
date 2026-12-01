@@ -1,0 +1,12 @@
+{
+  "name": "det-race",
+  "version": "0.1.0",
+  "description": "Multiplayer-Prototyp: DET 'Read and Complete' als Rennen",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
