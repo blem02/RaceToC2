@@ -8,6 +8,7 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | --- | --- |
 | REQ-HOST-01 | Serve the browser client over HTTP and exchange JSON messages over WebSocket on the same host. Use a secure WebSocket when the page is served over HTTPS. |
 | REQ-SESSION-01 | Let players join a shared lobby with a display name of up to 20 characters. Any joined player can start the race from the lobby. Players joining during a race begin at the first passage. Remove disconnected players and return to the lobby when everyone leaves. |
+| REQ-SETUP-01 | Offer Race and a disabled future-mode placeholder as large lobby tiles. Require a choice of Sprint, Long-distance, or Marathon before starting Race. The server validates the selection, shares the chosen length with everyone in the race, and clears it when the lobby resets. All lengths currently use the same passages and rules. |
 | REQ-PASSAGE-01 | Present B1/B2 English passages in a fixed order. Show intact words, visible prefixes, punctuation, and the number of missing letters. Keep the missing letters on the server until grading. |
 | REQ-ENTRY-01 | Provide one labeled input per missing letter. Accept A–Z regardless of case, advance focus on entry, select the current letter on focus, and move backward when Backspace is pressed in an empty box. |
 | REQ-PASSAGE-02 | Submit the current passage once and accept answers only from joined, active players for their current passage. Require one answer per gap with valid characters and length. Advance through the passages in order and show the player's score when they complete the last passage. |
@@ -23,6 +24,10 @@ JavaScript comments identify the requirements implemented by the following funct
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
 ## Key decisions and challenges
+
+### 2026-12-02 · Added shared race setup
+
+- **Separated race setup from gameplay rules.** The server accepts and shares one length when a player starts the race, so players joining later see the same choice. Sprint, Long-distance, and Marathon share the existing rules and passage bank while their individual formats are still open. REQ-SETUP-01, REQ-SESSION-01
 
 ### 2026-12-01 · Built a playable multiplayer prototype
 

@@ -11,6 +11,13 @@ const TARGET = 15;          // Punkte bis zum Sieg
 // REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
 
+// REQ-SETUP-01
+const RACE_LENGTHS = new Map([
+  ['sprint', 'Sprint'],
+  ['long-distance', 'Long-distance'],
+  ['marathon', 'Marathon']
+]);
+
 // ---------------------------------------------------------------
 // REQ-PASSAGE-01
 // Texte (B1/B2). Schreibweise: "compa|nies" = Anfang bleibt sichtbar,
@@ -49,15 +56,23 @@ function sendPassage(ws, player) {
 let phase = 'lobby'; // lobby | running | finished
 let finalScores = null;
 const players = new Map();
+// REQ-SETUP-01
+let raceLength = null;
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 // REQ-BOARD-01
 function broadcast(obj) { for (const ws of players.keys()) send(ws, obj); }
 
-// REQ-BOARD-01
+// REQ-BOARD-01, REQ-SETUP-01
 function stateMsg() {
-  return { type: 'state', phase, target: TARGET, players: finalScores ?? scoreboard() };
+  return {
+    type: 'state',
+    phase,
+    target: TARGET,
+    lengthLabel: RACE_LENGTHS.get(raceLength) ?? null,
+    players: finalScores ?? scoreboard()
+  };
 }
 
 // REQ-BOARD-01
@@ -72,8 +87,9 @@ function resetPlayer(player) {
   Object.assign(player, { score: 0, passage: 0, nextAt: 0, done: false });
 }
 
-// REQ-SESSION-01
-function startGame() {
+// REQ-SESSION-01, REQ-SETUP-01
+function startGame(length) {
+  raceLength = length;
   phase = 'running';
   for (const [ws, player] of players) {
     resetPlayer(player);
@@ -132,8 +148,11 @@ wss.on('connection', (ws) => {
     const player = players.get(ws);
     if (!player) return;
 
+    // REQ-SESSION-01, REQ-SETUP-01
     if (msg.type === 'start') {
-      if (phase === 'lobby') startGame();
+      if (phase === 'lobby' && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)) {
+        startGame(msg.length);
+      }
       return;
     }
 
@@ -184,11 +203,14 @@ wss.on('connection', (ws) => {
     }
   });
 
-  // REQ-SESSION-01
+  // REQ-SESSION-01, REQ-SETUP-01
   ws.on('close', () => {
     players.delete(ws);
-    if (players.size === 0) { phase = 'lobby'; finalScores = null; }
-    else finishIfComplete();
+    if (players.size === 0) {
+      phase = 'lobby';
+      finalScores = null;
+      raceLength = null;
+    } else finishIfComplete();
     broadcast(stateMsg());
   });
 });

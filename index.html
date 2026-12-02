@@ -23,6 +23,16 @@
   mark { color: #8c1818; border-radius: 3px; }
   .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .choice {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 100px;
+    padding: 12px; border: 2px solid #aebaca; border-radius: 12px;
+    background: #f5f8fc; color: #172f50; font-size: 19px; font-weight: 650; cursor: pointer;
+  }
+  .choice:hover:not(:disabled), .choice:has(input:checked) { border-color: #2458a6; background: #e6effc; }
+  .choice:focus-visible, .choice:has(input:focus-visible) { outline: 2px solid #2458a6; outline-offset: 3px; }
+  .choice:disabled { background: #f2f2f2; color: #595959; cursor: default; }
+  .choice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   #banner { font-size: 20px; font-weight: bold; margin: 12px 0; }
   .hidden { display: none; }
 </style>
@@ -41,7 +51,27 @@
     <thead><tr><th>#</th><th>Name</th><th>Punkte</th></tr></thead>
     <tbody id="board"></tbody>
   </table>
-  <button id="startBtn">Spiel starten</button>
+  <div id="setup" class="hidden">
+    <section id="modeStep" aria-labelledby="modeHeading">
+      <h2 id="modeHeading">Spielmodus wählen</h2>
+      <div class="choices">
+        <button id="raceMode" class="choice" type="button">Race</button>
+        <button class="choice" type="button" disabled>Weitere Modi folgen</button>
+      </div>
+    </section>
+    <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
+      <h2 id="lengthHeading">Race – Länge wählen</h2>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="length" value="sprint" required> Sprint</label>
+        <label class="choice"><input type="radio" name="length" value="long-distance"> Long-distance</label>
+        <label class="choice"><input type="radio" name="length" value="marathon"> Marathon</label>
+      </div>
+      <div class="choice-actions">
+        <button id="backToModes" type="button">Zurück</button>
+        <button type="submit">Spiel starten</button>
+      </div>
+    </form>
+  </div>
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
     <p>Ergänze die fehlenden Buchstaben. Jedes richtige Wort zählt einen Punkt.</p>
@@ -73,8 +103,27 @@ $('joinBtn').onclick = () => {
   // REQ-HOST-01
   ws.onmessage = (e) => handle(JSON.parse(e.data));
 };
-// REQ-SESSION-01
-$('startBtn').onclick = () => ws.send(JSON.stringify({ type: 'start' }));
+// REQ-SETUP-01
+$('raceMode').onclick = () => {
+  const form = $('lengthStep');
+  $('modeStep').classList.add('hidden');
+  form.classList.remove('hidden');
+  (form.querySelector('input:checked') || form.querySelector('input')).focus();
+};
+
+// REQ-SETUP-01
+$('backToModes').onclick = () => {
+  $('lengthStep').classList.add('hidden');
+  $('modeStep').classList.remove('hidden');
+  $('raceMode').focus();
+};
+
+// REQ-SESSION-01, REQ-SETUP-01
+$('lengthStep').onsubmit = (event) => {
+  event.preventDefault();
+  const length = new FormData(event.currentTarget).get('length');
+  ws.send(JSON.stringify({ type: 'start', mode: 'race', length }));
+};
 
 // REQ-HOST-01, REQ-PASSAGE-02
 function handle(m) {
@@ -87,7 +136,7 @@ function handle(m) {
   }
 }
 
-// REQ-BOARD-01, REQ-SESSION-01
+// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01
 function renderState(s) {
   const body = $('board');
   body.innerHTML = '';
@@ -99,7 +148,7 @@ function renderState(s) {
     body.appendChild(tr);
   });
   const banner = $('banner');
-  $('startBtn').classList.toggle('hidden', s.phase !== 'lobby');
+  $('setup').classList.toggle('hidden', s.phase !== 'lobby');
   if (s.phase === 'finished') {
     clearInterval(reviewTimer);
     for (const id of ['title', 'banner', 'exercise', 'complete']) {
@@ -109,7 +158,7 @@ function renderState(s) {
   }
   banner.textContent = s.phase === 'lobby'
     ? 'Warte auf Spieler … Starte, wenn alle da sind.'
-    : `Rennen läuft – wer zuerst ${s.target} Punkte hat, gewinnt!`;
+    : `Race · ${s.lengthLabel} – wer zuerst ${s.target} Punkte hat, gewinnt!`;
 }
 
 // REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01
