@@ -54,10 +54,14 @@
 </div>
 
 <script>
+// REQ-SESSION-01
 let ws, myName = '';
+// REQ-PASSAGE-02, REQ-REVIEW-01
 let passage, gaps, letters, reviewTimer;
+// REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
+// REQ-SESSION-01, REQ-HOST-01
 $('joinBtn').onclick = () => {
   myName = $('name').value.trim() || 'Player';
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
@@ -66,10 +70,13 @@ $('joinBtn').onclick = () => {
     $('login').classList.add('hidden');
     $('main').classList.remove('hidden');
   };
+  // REQ-HOST-01
   ws.onmessage = (e) => handle(JSON.parse(e.data));
 };
+// REQ-SESSION-01
 $('startBtn').onclick = () => ws.send(JSON.stringify({ type: 'start' }));
 
+// REQ-HOST-01, REQ-PASSAGE-02
 function handle(m) {
   if (m.type === 'state') renderState(m);
   if (m.type === 'passage') renderPassage(m);
@@ -80,6 +87,7 @@ function handle(m) {
   }
 }
 
+// REQ-BOARD-01, REQ-SESSION-01
 function renderState(s) {
   const body = $('board');
   body.innerHTML = '';
@@ -104,6 +112,7 @@ function renderState(s) {
     : `Rennen läuft – wer zuerst ${s.target} Punkte hat, gewinnt!`;
 }
 
+// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01
 function renderPassage(message) {
   clearInterval(reviewTimer);
   passage = message;
@@ -136,6 +145,7 @@ function renderPassage(message) {
       input.spellcheck = false;
       input.setAttribute('aria-label', `Wort ${gaps.length}, fehlender Buchstabe ${i + 1} von ${token.len}`);
       const position = letters.length;
+      // REQ-ENTRY-01
       input.oninput = () => {
         input.value = input.value.replace(/[^a-z]/gi, '');
         if (input.value) (letters[position + 1] || $('submitBtn')).focus();
@@ -157,6 +167,7 @@ function renderPassage(message) {
   letters[0]?.focus();
 }
 
+// REQ-PASSAGE-02
 $('submitBtn').onclick = () => {
   $('submitBtn').disabled = true;
   letters.forEach((input) => { input.disabled = true; });
@@ -164,6 +175,7 @@ $('submitBtn').onclick = () => {
   ws.send(JSON.stringify({ type: 'submit', index: passage.index, answers }));
 };
 
+// REQ-REVIEW-01
 function renderResult({ results, reviewMs }) {
   results.forEach(({ correct }, i) => {
     gaps[i].forEach((input) => input.classList.add(correct ? 'ok' : 'bad'));
@@ -215,6 +227,7 @@ function renderResult({ results, reviewMs }) {
   updateCountdown();
 }
 
+// REQ-REVIEW-01, REQ-PASSAGE-02
 $('nextBtn').onclick = () => {
   $('nextBtn').disabled = true;
   ws.send(JSON.stringify({ type: 'next', index: passage.index }));

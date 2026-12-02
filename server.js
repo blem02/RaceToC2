@@ -1,13 +1,18 @@
+// REQ-HOST-01
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
+// REQ-HOST-01
 const PORT = process.env.PORT || 3000;
+// REQ-SCORE-01
 const TARGET = 15;          // Punkte bis zum Sieg
+// REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
 
 // ---------------------------------------------------------------
+// REQ-PASSAGE-01
 // Texte (B1/B2). Schreibweise: "compa|nies" = Anfang bleibt sichtbar,
 // nach dem | steht der fehlende Teil, den die Spieler tippen müssen.
 // ---------------------------------------------------------------
@@ -17,6 +22,7 @@ const RAW_TEXTS = [
   `Many cit|ies are trying to red|uce traffic and pol|lution. In some places, dri|vers have to pay a fee when they en|ter the city centre. The money is then used to imp|rove pub|lic transport. As a res|ult, more people take the bus or ride a bic|ycle to work. Ex|perts believe that cleaner air will make cities healthier.`
 ];
 
+// REQ-PASSAGE-01
 // Text -> Tokens parsen. Antworten bleiben auf dem Server.
 const TEXTS = RAW_TEXTS.map((raw) =>
   raw.split(/\s+/).map((tok) => {
@@ -26,6 +32,7 @@ const TEXTS = RAW_TEXTS.map((raw) =>
   })
 );
 
+// REQ-PASSAGE-01
 function sendPassage(ws, player) {
   const tokens = TEXTS[player.passage].map((token) => {
     if (token.word !== undefined) return token;
@@ -38,27 +45,34 @@ function sendPassage(ws, player) {
 // ---------------------------------------------------------------
 // Spielzustand (eine Lobby für alle)
 // ---------------------------------------------------------------
+// REQ-SESSION-01, REQ-BOARD-01
 let phase = 'lobby'; // lobby | running | finished
 let finalScores = null;
 const players = new Map();
 
+// REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+// REQ-BOARD-01
 function broadcast(obj) { for (const ws of players.keys()) send(ws, obj); }
 
+// REQ-BOARD-01
 function stateMsg() {
   return { type: 'state', phase, target: TARGET, players: finalScores ?? scoreboard() };
 }
 
+// REQ-BOARD-01
 function scoreboard() {
   return [...players.values()]
     .map((p) => ({ name: p.name, score: p.score }))
     .sort((a, b) => b.score - a.score);
 }
 
+// REQ-SESSION-01
 function resetPlayer(player) {
   Object.assign(player, { score: 0, passage: 0, nextAt: 0, done: false });
 }
 
+// REQ-SESSION-01
 function startGame() {
   phase = 'running';
   for (const [ws, player] of players) {
@@ -68,11 +82,13 @@ function startGame() {
   broadcast(stateMsg());
 }
 
+// REQ-SCORE-01
 function finishIfComplete() {
   if (phase !== 'running' || [...players.values()].some((player) => !player.done)) return;
   finishGame();
 }
 
+// REQ-SCORE-01, REQ-BOARD-01
 function finishGame() {
   finalScores = scoreboard();
   phase = 'finished';
@@ -81,6 +97,7 @@ function finishGame() {
 // ---------------------------------------------------------------
 // HTTP + WebSocket
 // ---------------------------------------------------------------
+// REQ-HOST-01
 const server = http.createServer((req, res) => {
   fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
     if (err) { res.writeHead(500); return res.end('Fehler'); }
@@ -89,14 +106,17 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// REQ-HOST-01
 const wss = new WebSocketServer({ server });
 
+// REQ-HOST-01
 wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
+    // REQ-SESSION-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
       const name = String(msg.name || '').trim().slice(0, 20) || 'Player';
@@ -108,6 +128,7 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // REQ-SESSION-01
     const player = players.get(ws);
     if (!player) return;
 
@@ -116,32 +137,39 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // REQ-PASSAGE-02
     if (phase !== 'running' || player.done || msg.index !== player.passage) return;
 
+    // REQ-PASSAGE-02
     if (msg.type === 'submit' && !player.nextAt) {
       const gaps = TEXTS[player.passage].filter((token) => token.answer !== undefined);
       if (!Array.isArray(msg.answers) || msg.answers.length !== gaps.length) return;
       if (!gaps.every((gap, i) => typeof msg.answers[i] === 'string'
         && /^[a-z]*$/i.test(msg.answers[i]) && msg.answers[i].length <= gap.len)) return;
 
+      // REQ-SCORE-01
       const results = gaps.map(({ answer }, i) => ({
         answer,
         correct: msg.answers[i].toLowerCase() === answer
       }));
       const correctCount = results.filter((result) => result.correct).length;
+      // REQ-REVIEW-01
       const errorCount = results.length - correctCount;
       const reviewMs = errorCount * REVIEW_MS_PER_ERROR;
+      // REQ-SCORE-01
       player.score += correctCount;
       if (player.score >= TARGET) {
         finishGame();
         broadcast(stateMsg());
         return;
       }
+      // REQ-REVIEW-01
       player.nextAt = Date.now() + reviewMs;
       send(ws, { type: 'result', index: player.passage, results, reviewMs });
       broadcast(stateMsg());
     }
 
+    // REQ-REVIEW-01, REQ-PASSAGE-02
     if (msg.type === 'next' && player.nextAt && Date.now() >= player.nextAt) {
       player.passage++;
       player.nextAt = 0;
@@ -156,6 +184,7 @@ wss.on('connection', (ws) => {
     }
   });
 
+  // REQ-SESSION-01
   ws.on('close', () => {
     players.delete(ws);
     if (players.size === 0) { phase = 'lobby'; finalScores = null; }
@@ -164,4 +193,5 @@ wss.on('connection', (ws) => {
   });
 });
 
+// REQ-HOST-01
 server.listen(PORT, () => console.log(`Läuft auf http://localhost:${PORT}`));
