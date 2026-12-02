@@ -7,7 +7,9 @@ const { WebSocketServer } = require('ws');
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
 // REQ-SCORE-01
-const TARGET = 15;          // Punkte bis zum Sieg
+const STANDARD_TARGET = 15;
+// REQ-SCORE-02
+const LONG_DISTANCE_TARGET = 20;
 // REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
 
@@ -18,35 +20,114 @@ const RACE_LENGTHS = new Map([
   ['marathon', 'Marathon']
 ]);
 
-// ---------------------------------------------------------------
 // REQ-PASSAGE-01
-// Texte (B1/B2). Schreibweise: "compa|nies" = Anfang bleibt sichtbar,
-// nach dem | steht der fehlende Teil, den die Spieler tippen müssen.
-// ---------------------------------------------------------------
-const RAW_TEXTS = [
-  `Many people dream of working from home. Nowadays, more compa|nies allow th|eir employees to do th|is, because new tech|nology makes it eas|ier than ever. However, working alone can be lone|ly. Some peo|ple miss talking to their colleagues every day. Others say they are more produc|tive at home because there are few|er interrup|tions.`,
-  `Sleep is very im|portant for our health. Most ad|ults need between seven and eight hours every night. If we do not sle|ep enough, we often feel tir|ed and find it hard to concen|trate. Scien|tists say that bad sleep can wea|ken the immune system. To sleep bet|ter, you should avoid using your phone before bed. A regu|lar bedtime and a quiet, dark room can al|so help a lot.`,
-  `Many cit|ies are trying to red|uce traffic and pol|lution. In some places, dri|vers have to pay a fee when they en|ter the city centre. The money is then used to imp|rove pub|lic transport. As a res|ult, more people take the bus or ride a bic|ycle to work. Ex|perts believe that cleaner air will make cities healthier.`
-];
+// A pipe separates the visible prefix from the missing letters.
+const RAW_TEXTS = {
+  B2: {
+    passages: [
+      `When the library exten|ded its opening hours, the staff expec|ted more evening visitors. The first week was qui|et. Then a group of students asked to reser|ve a table for a study session. Soon the reading room was full on Thurs|days. The library began to lend char|gers and keep a few desks avail|able for people who preferred to work alone.`,
+      `A local bakery stopped using plastic bags last spr|ing. At first, some custo|mers forgot to bring their own. The owner put a remin|der on the door and offered paper bags for a small ch|arge. Within a month, most regulars had chan|ged their habits. The owner now spends less on pack|aging and donates the savings to a neigh|bourhood garden.`,
+      `The train was cancel|led just as Nina reached the station. She had allo|wed extra time, but the next service would still get her there late. A bus driver sug|gested a different route. The ride took lon|ger than expected, yet she arrived in time for her inter|view. On the way home, she wrote down the route in case the same thing happ|ened again.`,
+      `Our building started a tool-shar|ing scheme in June. A notice in the hall expla|ined how to borrow a drill or a ladder. Each item had a label showing who ow|ned it. At first, people were reluc|tant to lend expensive equipment. After a few months without any prob|lems, several neighbours added more tools. Someone even volun|teered to repair broken items.`
+    ],
+    finalTasks: [
+      `The café offers a dis|count to customers who bring their own cup.`,
+      `We post|poned the picnic because heavy rain was expected.`,
+      `Please keep your rec|eipt in case you need to return the jacket.`,
+      `The council repl|aced the broken lights along the footpath.`,
+      `The coach encour|aged everyone to try a different position.`
+    ]
+  },
+  C2: {
+    passages: [
+      `The archive was surpri|singly quiet. Its catalogue, however, was a patch|work of descriptions written over a century. Early entries treated anonymous letters as negl|igible, while later ones teased out clues about their authors. A new search tool made the discrep|ancy obvious. It also exposed a dilemma: standardising the entries would make them easier to find, but could eff|ace evidence of how the collection had been interpreted. The archivist kept both versions and annot|ated the differences.`,
+      `The mayor called the proposal modest. It was any|thing but. By redefining which buildings qualified as vacant, it would make dozens of proper|ties liable for a new levy. Critics seized on the apparent incon|sistency. Supporters countered that an exemption for renovation had become a loop|hole for speculative owners. The committee asked for clearer criteria, though it remained equiv|ocal about when they should take effect. For now, the old rules pre|vail.`,
+      `A translator was asked to tidy up the witness's account. She dem|urred. The repetitions were cumbersome, but they conv|eyed a hesitation that a smoother version would have erased. There was also an ambig|uity about who had opened the door. She retained the repetitions and foot|noted the ambiguity. The editor conceded that flu|ency could come at the expense of fidelity, and the published account left that question unres|olved.`,
+      `The field notes seemed to corrobor|ate the original report. There was one snag. The observers had all used the same reference photographs, whose captions had inadv|ertently reversed two labels. The apparent agreement was therefore spuri|ous. Correcting the labels did not invalidate the entire survey, but it underm|ined its most widely cited finding. The team issued a retrac|tion of that claim and made the underlying records avail|able for independent scrutiny.`
+    ],
+    finalTasks: [
+      `Her apology sounded perfunc|tory, as though some rule obliged her to make it.`,
+      `The chair refused to countenance a proced|ural change halfway through the vote.`,
+      `The witness's ost|ensibly neutral account omitted the most damaging detail.`,
+      `The panel was ch|ary of drawing firm conclusions from such fragmentary evidence.`,
+      `His praise was so ful|some that several colleagues suspected he wanted a favour.`
+    ]
+  }
+};
 
 // REQ-PASSAGE-01
-// Text -> Tokens parsen. Antworten bleiben auf dem Server.
-const TEXTS = RAW_TEXTS.map((raw) =>
-  raw.split(/\s+/).map((tok) => {
-    const m = tok.match(/^(.*?)\|(\w*)(\W*)$/);
-    if (!m) return { word: tok };
-    return { prefix: m[1], answer: m[2].toLowerCase(), len: m[2].length, after: m[3] };
-  })
-);
-
-// REQ-PASSAGE-01
-function sendPassage(ws, player) {
-  const tokens = TEXTS[player.passage].map((token) => {
-    if (token.word !== undefined) return token;
-    const { prefix, len, after } = token;
-    return { prefix, len, after };
+function parseText(raw) {
+  return raw.split(/\s+/).map((token) => {
+    const match = token.match(/^(.*?)\|([a-z]+)(\W*)$/i);
+    if (!match) return { word: token };
+    const [, prefix, answer, after] = match;
+    return { prefix, answer: answer.toLowerCase(), len: answer.length, after };
   });
-  send(ws, { type: 'passage', index: player.passage, total: TEXTS.length, tokens });
+}
+
+// REQ-PASSAGE-01
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+// REQ-SCORE-02
+function longDistanceGapCount(score) {
+  if (score <= 5) return 5;
+  if (score <= 9) return 4;
+  if (score <= 14) return 3;
+  if (score <= 16) return 2;
+  return 1;
+}
+
+// REQ-PASSAGE-01, REQ-SCORE-02
+function prepareRound(player) {
+  const longDistance = raceLength === 'long-distance';
+  const finalTask = longDistance && player.score >= 17;
+  const bank = finalTask ? raceTexts.finalTasks : raceTexts.passages;
+  const queueKey = finalTask ? 'finalQueue' : 'passageQueue';
+  if (!player[queueKey].length) {
+    player[queueKey] = shuffle(bank);
+    if (player[queueKey][0] === player.lastText) {
+      player[queueKey].push(player[queueKey].shift());
+    }
+  }
+
+  player.lastText = player[queueKey].shift();
+  const tokens = player.lastText;
+  const candidates = tokens.flatMap((token, index) => token.answer === undefined ? [] : [index]);
+  const maxPoints = longDistance ? longDistanceGapCount(player.score) : candidates.length;
+  const gaps = new Set(longDistance ? shuffle(candidates).slice(0, maxPoints) : candidates);
+  player.round = {
+    finalTask,
+    maxPoints,
+    tokens: tokens.map((token, index) => {
+      if (token.word !== undefined || gaps.has(index)) return token;
+      return { word: token.prefix + token.answer + token.after };
+    })
+  };
+}
+
+// REQ-PASSAGE-01, REQ-SCORE-02
+function sendPassage(ws, player) {
+  prepareRound(player);
+  const { finalTask, maxPoints, tokens } = player.round;
+  send(ws, {
+    type: 'passage',
+    index: player.passage,
+    total: raceLength === 'long-distance' ? null : raceTexts.passages.length,
+    finalTask,
+    maxPoints,
+    tokens: tokens.map((token) => {
+      if (token.word !== undefined) return token;
+      const { prefix, len, after } = token;
+      return { prefix, len, after };
+    })
+  });
 }
 
 // ---------------------------------------------------------------
@@ -58,18 +139,27 @@ let finalScores = null;
 const players = new Map();
 // REQ-SETUP-01
 let raceLength = null;
+let difficulty = null;
+// REQ-PASSAGE-01
+let raceTexts = null;
+
+// REQ-SCORE-01, REQ-SCORE-02
+function scoreTarget() {
+  return raceLength === 'long-distance' ? LONG_DISTANCE_TARGET : STANDARD_TARGET;
+}
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 // REQ-BOARD-01
 function broadcast(obj) { for (const ws of players.keys()) send(ws, obj); }
 
-// REQ-BOARD-01, REQ-SETUP-01
+// REQ-BOARD-01, REQ-SETUP-01, REQ-SCORE-01, REQ-SCORE-02
 function stateMsg() {
   return {
     type: 'state',
     phase,
-    target: TARGET,
+    target: scoreTarget(),
+    difficulty,
     lengthLabel: RACE_LENGTHS.get(raceLength) ?? null,
     players: finalScores ?? scoreboard()
   };
@@ -82,14 +172,26 @@ function scoreboard() {
     .sort((a, b) => b.score - a.score);
 }
 
-// REQ-SESSION-01
+// REQ-SESSION-01, REQ-PASSAGE-01
 function resetPlayer(player) {
-  Object.assign(player, { score: 0, passage: 0, nextAt: 0, done: false });
+  Object.assign(player, {
+    score: 0, passage: 0, nextAt: 0, done: false,
+    passageQueue: [...(raceTexts?.passages ?? [])],
+    finalQueue: [...(raceTexts?.finalTasks ?? [])],
+    lastText: null,
+    round: null
+  });
 }
 
-// REQ-SESSION-01, REQ-SETUP-01
-function startGame(length) {
+// REQ-SESSION-01, REQ-SETUP-01, REQ-PASSAGE-01
+function startGame(length, level) {
   raceLength = length;
+  difficulty = level;
+  const { passages, finalTasks } = RAW_TEXTS[level];
+  raceTexts = {
+    passages: shuffle(passages.map(parseText)),
+    finalTasks: shuffle(finalTasks.map(parseText))
+  };
   phase = 'running';
   for (const [ws, player] of players) {
     resetPlayer(player);
@@ -150,8 +252,9 @@ wss.on('connection', (ws) => {
 
     // REQ-SESSION-01, REQ-SETUP-01
     if (msg.type === 'start') {
-      if (phase === 'lobby' && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)) {
-        startGame(msg.length);
+      if (phase === 'lobby' && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)
+        && typeof msg.difficulty === 'string' && Object.hasOwn(RAW_TEXTS, msg.difficulty)) {
+        startGame(msg.length, msg.difficulty);
       }
       return;
     }
@@ -161,7 +264,7 @@ wss.on('connection', (ws) => {
 
     // REQ-PASSAGE-02
     if (msg.type === 'submit' && !player.nextAt) {
-      const gaps = TEXTS[player.passage].filter((token) => token.answer !== undefined);
+      const gaps = player.round.tokens.filter((token) => token.answer !== undefined);
       if (!Array.isArray(msg.answers) || msg.answers.length !== gaps.length) return;
       if (!gaps.every((gap, i) => typeof msg.answers[i] === 'string'
         && /^[a-z]*$/i.test(msg.answers[i]) && msg.answers[i].length <= gap.len)) return;
@@ -175,9 +278,9 @@ wss.on('connection', (ws) => {
       // REQ-REVIEW-01
       const errorCount = results.length - correctCount;
       const reviewMs = errorCount * REVIEW_MS_PER_ERROR;
-      // REQ-SCORE-01
+      // REQ-SCORE-01, REQ-SCORE-02
       player.score += correctCount;
-      if (player.score >= TARGET) {
+      if (player.score >= scoreTarget()) {
         finishGame();
         broadcast(stateMsg());
         return;
@@ -188,11 +291,11 @@ wss.on('connection', (ws) => {
       broadcast(stateMsg());
     }
 
-    // REQ-REVIEW-01, REQ-PASSAGE-02
+    // REQ-REVIEW-01, REQ-PASSAGE-02, REQ-SCORE-02
     if (msg.type === 'next' && player.nextAt && Date.now() >= player.nextAt) {
       player.passage++;
       player.nextAt = 0;
-      if (player.passage < TEXTS.length) {
+      if (raceLength === 'long-distance' || player.passage < raceTexts.passages.length) {
         sendPassage(ws, player);
       } else {
         player.done = true;
@@ -203,13 +306,15 @@ wss.on('connection', (ws) => {
     }
   });
 
-  // REQ-SESSION-01, REQ-SETUP-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-PASSAGE-01
   ws.on('close', () => {
     players.delete(ws);
     if (players.size === 0) {
       phase = 'lobby';
       finalScores = null;
       raceLength = null;
+      difficulty = null;
+      raceTexts = null;
     } else finishIfComplete();
     broadcast(stateMsg());
   });

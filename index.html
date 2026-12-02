@@ -66,6 +66,13 @@
         <label class="choice"><input type="radio" name="length" value="long-distance"> Long-distance</label>
         <label class="choice"><input type="radio" name="length" value="marathon"> Marathon</label>
       </div>
+      <fieldset>
+        <legend>Schwierigkeitsgrad</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="difficulty" value="B2" required> B2</label>
+          <label class="choice"><input type="radio" name="difficulty" value="C2"> C2</label>
+        </div>
+      </fieldset>
       <div class="choice-actions">
         <button id="backToModes" type="button">Zurück</button>
         <button type="submit">Spiel starten</button>
@@ -74,9 +81,12 @@
   </div>
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
-    <p>Ergänze die fehlenden Buchstaben. Jedes richtige Wort zählt einen Punkt.</p>
-    <div id="passage" class="text"></div>
-    <button id="submitBtn">Text abgeben</button>
+    <p id="roundPoints"></p>
+    <button id="beginRound" class="hidden" aria-describedby="roundPoints">Runde beginnen</button>
+    <div id="roundContent">
+      <div id="passage" class="text"></div>
+      <button id="submitBtn">Text abgeben</button>
+    </div>
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
   </section>
@@ -121,8 +131,10 @@ $('backToModes').onclick = () => {
 // REQ-SESSION-01, REQ-SETUP-01
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
-  const length = new FormData(event.currentTarget).get('length');
-  ws.send(JSON.stringify({ type: 'start', mode: 'race', length }));
+  const setup = new FormData(event.currentTarget);
+  ws.send(JSON.stringify({
+    type: 'start', mode: 'race', length: setup.get('length'), difficulty: setup.get('difficulty')
+  }));
 };
 
 // REQ-HOST-01, REQ-PASSAGE-02
@@ -158,10 +170,10 @@ function renderState(s) {
   }
   banner.textContent = s.phase === 'lobby'
     ? 'Warte auf Spieler … Starte, wenn alle da sind.'
-    : `Race · ${s.lengthLabel} – wer zuerst ${s.target} Punkte hat, gewinnt!`;
+    : `Race · ${s.lengthLabel} · ${s.difficulty} – wer zuerst ${s.target} Punkte hat, gewinnt!`;
 }
 
-// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01
+// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SCORE-02
 function renderPassage(message) {
   clearInterval(reviewTimer);
   passage = message;
@@ -170,7 +182,13 @@ function renderPassage(message) {
   $('passage').replaceChildren();
   $('review').replaceChildren();
   $('complete').textContent = '';
-  $('progress').textContent = `Text ${passage.index + 1} von ${passage.total}`;
+  const preview = passage.total === null;
+  $('progress').textContent = preview
+    ? `${passage.finalTask ? 'Finalaufgabe' : 'Runde'} · ${passage.index + 1}`
+    : `Text ${passage.index + 1} von ${passage.total}`;
+  $('roundPoints').textContent = `Maximal ${passage.maxPoints} ${passage.maxPoints === 1 ? 'Punkt' : 'Punkte'}. Jedes richtige Wort zählt einen Punkt.`;
+  $('roundContent').classList.toggle('hidden', preview);
+  $('beginRound').classList.toggle('hidden', !preview);
   $('exercise').classList.remove('hidden');
   $('submitBtn').classList.remove('hidden');
   $('submitBtn').disabled = false;
@@ -201,10 +219,12 @@ function renderPassage(message) {
       };
       input.onfocus = () => input.select();
       input.onkeydown = (event) => {
-        if (event.key === 'Backspace' && !input.value && position > 0) {
-          event.preventDefault();
-          letters[position - 1].focus();
-        }
+        if (event.key !== 'Backspace') return;
+        event.preventDefault();
+        const target = input.value ? input : letters[position - 1];
+        if (!target) return;
+        target.value = '';
+        if (target !== input) target.focus();
       };
       boxes.push(input);
       letters.push(input);
@@ -213,8 +233,16 @@ function renderPassage(message) {
     word.append(token.after);
     $('passage').append(word, ' ');
   }
-  letters[0]?.focus();
+  if (preview) $('beginRound').focus();
+  else letters[0]?.focus();
 }
+
+// REQ-SCORE-02, REQ-ENTRY-01
+$('beginRound').onclick = () => {
+  $('beginRound').classList.add('hidden');
+  $('roundContent').classList.remove('hidden');
+  letters[0]?.focus();
+};
 
 // REQ-PASSAGE-02
 $('submitBtn').onclick = () => {
@@ -224,7 +252,7 @@ $('submitBtn').onclick = () => {
   ws.send(JSON.stringify({ type: 'submit', index: passage.index, answers }));
 };
 
-// REQ-REVIEW-01
+// REQ-REVIEW-01, REQ-SCORE-02
 function renderResult({ results, reviewMs }) {
   results.forEach(({ correct }, i) => {
     gaps[i].forEach((input) => input.classList.add(correct ? 'ok' : 'bad'));
@@ -264,7 +292,9 @@ function renderResult({ results, reviewMs }) {
   $('submitBtn').classList.add('hidden');
   const next = $('nextBtn');
   next.classList.remove('hidden');
-  const label = passage.index + 1 < passage.total ? 'Nächster Text' : 'Abschließen';
+  const label = passage.total === null || passage.index + 1 < passage.total
+    ? 'Nächster Text'
+    : 'Abschließen';
   const unlockAt = performance.now() + reviewMs;
   const updateCountdown = () => {
     const seconds = Math.max(0, Math.ceil((unlockAt - performance.now()) / 1000));

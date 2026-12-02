@@ -8,12 +8,13 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | --- | --- |
 | REQ-HOST-01 | Serve the browser client over HTTP and exchange JSON messages over WebSocket on the same host. Use a secure WebSocket when the page is served over HTTPS. |
 | REQ-SESSION-01 | Let players join a shared lobby with a display name of up to 20 characters. Any joined player can start the race from the lobby. Players joining during a race begin at the first passage. Remove disconnected players and return to the lobby when everyone leaves. |
-| REQ-SETUP-01 | Offer Race and a disabled future-mode placeholder as large lobby tiles. Require a choice of Sprint, Long-distance, or Marathon before starting Race. The server validates the selection, shares the chosen length with everyone in the race, and clears it when the lobby resets. All lengths currently use the same passages and rules. |
-| REQ-PASSAGE-01 | Present B1/B2 English passages in a fixed order. Show intact words, visible prefixes, punctuation, and the number of missing letters. Keep the missing letters on the server until grading. |
-| REQ-ENTRY-01 | Provide one labeled input per missing letter. Accept A–Z regardless of case, advance focus on entry, select the current letter on focus, and move backward when Backspace is pressed in an empty box. |
-| REQ-PASSAGE-02 | Submit the current passage once and accept answers only from joined, active players for their current passage. Require one answer per gap with valid characters and length. Advance through the passages in order and show the player's score when they complete the last passage. |
-| REQ-SCORE-01 | Award one point per correctly completed word, ignoring case. End the shared race when a player reaches 15 points or all remaining players have completed their passages. |
-| REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion after one second per incorrect word. Enforce the wait on the server and show the countdown in the browser. |
+| REQ-SETUP-01 | Offer Race and a disabled future-mode placeholder as large lobby tiles. Require a choice of Sprint, Long-distance, or Marathon and B2 or C2 before starting Race. The server validates and shares both choices and clears them when the lobby resets. |
+| REQ-PASSAGE-01 | Use separate B2 and C2 banks for passages and one-sentence final tasks. Shuffle both queues at race start. Players share the initial order for each queue, including late joiners. In Long-distance, reshuffle each player’s queue when exhausted and avoid repeating the previous text immediately. Show intact words, visible prefixes, punctuation, and the number of missing letters. Keep the missing letters on the server until grading. |
+| REQ-ENTRY-01 | Provide one labeled input per missing letter. Accept A–Z regardless of case, advance focus on entry, and select the current letter on focus. Backspace clears a filled box in place or, from an empty box, clears and focuses the previous box if one exists. |
+| REQ-PASSAGE-02 | Submit the current passage once and accept answers only from joined, active players for their current passage. Require one answer per gap with valid characters and length. Advance through the active queue and show the player's score when they complete the last passage in Sprint or Marathon. |
+| REQ-SCORE-01 | Award one point per correctly completed word, ignoring case. In Sprint and Marathon, end the shared race when a player reaches 15 points or all remaining players have completed their passages. |
+| REQ-SCORE-02 | Long-distance is a race to 20 with no fixed round count. Use five gaps at scores 0–5, four at 6–9, three at 10–14, two at 15–16, and one at 17–19. At 17 or above, use a single sentence. The server selects the gaps and awards one point per correct word. The client shows the maximum available points before revealing the exercise. |
+| REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission and after one second per incorrect word otherwise, including when every word is incorrect. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. |
 | REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. |
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. |
 
@@ -24,6 +25,11 @@ JavaScript comments identify the requirements implemented by the following funct
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
 ## Key decisions and challenges
+
+### 2026-12-02 · Added difficulty and score-dependent Long-distance rounds
+
+- **Sized rounds by the player’s score.** The server prepares each round from the selected difficulty bank and stores the exact gaps used for grading. This lets players progress independently, keeps the displayed point limit in sync with grading, and moves each player to single-sentence tasks as soon as their score reaches or passes 17. REQ-SETUP-01, REQ-PASSAGE-01, REQ-SCORE-02
+- **Used shuffled queues to support a small text bank.** Players see each text in a queue before reuse. Long-distance reshuffles on exhaustion and avoids repeating the last text across the shuffle boundary, so missed answers cannot prematurely end the race. REQ-PASSAGE-01, REQ-SCORE-02
 
 ### 2026-12-02 · Added shared race setup
 
