@@ -18,11 +18,11 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission. Apply a delay for any incorrect submission. Sprint waits five seconds per incorrect word, Long-distance waits five seconds plus one second per incorrect word, and Marathon waits one second per incorrect word. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. Enter activates Next exercise or Finish when that action is visible and unlocked. |
 | REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. Announce the Sprint winner when a player reaches five points. |
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
-| REQ-UI-PREVIEW-01 | Provide a standalone, responsive home-page experiment with a retro illustration and a lesson path for the existing practice formats. The main action jumps to the lesson path on the same page. The preview has no learner metrics, streaks, or achievement messages. |
+| REQ-UI-PREVIEW-01 | Provide a standalone, responsive home-page experiment with a retro illustration and a lesson path for the existing practice formats. The main action jumps to the lesson path on the same page. The preview has no learner metrics, streaks, or achievement messages. On the UI test branch, `npm start` serves the preview locally on port 3000 by default and `npm run start:game` starts the multiplayer game. |
 
 ## Traceability
 
-JavaScript comments identify the requirements implemented by the following function, handler, or logic block. Nested callbacks inherit the enclosing scope's tags unless they carry their own. This applies to the server and to the game script in `index.html`. Static HTML and CSS are outside the inline tagging scope.
+JavaScript comments identify the requirements implemented by the following function, handler, or logic block. Nested callbacks inherit the enclosing scope's tags unless they carry their own. This applies to the servers and to the game script in `index.html`. Static HTML and CSS are outside the inline tagging scope.
 
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
@@ -32,7 +32,7 @@ Add or update requirements when game behavior changes and tag each new or change
 
 - **Served the UI experiment independently of the multiplayer game.** The game server serves its single race page for every HTTP path. A separate static entry point in `ui-preview/` keeps the prototype out of that routing and lets reviewers explore the home page and lesson path with a single static server. REQ-UI-PREVIEW-01, REQ-HOST-01
 
-  From the repository root, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory ui-preview` and open `http://localhost:4173/`.
+  From the repository root on the UI test branch, run `npm start` and open `http://localhost:3000/`. To run the original game on the same port, stop the preview and run `npm run start:game`.
 
 ### 2026-12-03 · Implemented the Sprint format
 

@@ -4,7 +4,8 @@
   "description": "Multiplayer race based on DET Read and Complete exercises",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node ui-preview/server.js",
+    "start:game": "node server.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
