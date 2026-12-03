@@ -167,13 +167,14 @@ function sendPassage(ws, player) {
 // ---------------------------------------------------------------
 // Game state (one shared lobby)
 // ---------------------------------------------------------------
-// REQ-SESSION-01, REQ-BOARD-01
-let phase = 'lobby'; // lobby | running | finished
+// REQ-SESSION-01, REQ-BOARD-01, REQ-START-01
+let phase = 'lobby'; // lobby | starting | running | finished
 let finalScores = null;
 const players = new Map();
-// REQ-SETUP-01
+// REQ-SETUP-01, REQ-START-01
 let raceLength = null;
 let difficulty = null;
+let startTimer;
 // REQ-PASSAGE-01
 let raceTexts = null;
 
@@ -188,7 +189,7 @@ function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); 
 // REQ-BOARD-01
 function broadcast(obj) { for (const ws of players.keys()) send(ws, obj); }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-SCORE-01, REQ-SCORE-02
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02
 function stateMsg() {
   return {
     type: 'state',
@@ -218,14 +219,23 @@ function resetPlayer(player) {
   });
 }
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-PASSAGE-01
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01
 function startGame(length, level) {
   raceLength = length;
   difficulty = level;
-  const { passages, sprintTasks, finalTasks } = RAW_TEXTS[level];
-  const shuffledPassages = shuffle((length === 'sprint' ? sprintTasks : passages).map(parseText));
+  phase = 'starting';
+  startTimer = setTimeout(beginRace, 2000);
+  broadcast(stateMsg());
+}
+
+// REQ-START-01, REQ-PASSAGE-01
+function beginRace() {
+  startTimer = undefined;
+  const { passages, sprintTasks, finalTasks } = RAW_TEXTS[difficulty];
+  const sprint = raceLength === 'sprint';
+  const shuffledPassages = shuffle((sprint ? sprintTasks : passages).map(parseText));
   raceTexts = {
-    passages: length === 'sprint' ? shuffledPassages.slice(0, SPRINT_ROUNDS) : shuffledPassages,
+    passages: sprint ? shuffledPassages.slice(0, SPRINT_ROUNDS) : shuffledPassages,
     finalTasks: shuffle(finalTasks.map(parseText))
   };
   phase = 'running';
@@ -300,7 +310,7 @@ wss.on('connection', (ws) => {
     const player = players.get(ws);
     if (!player) return;
 
-    // REQ-SESSION-01, REQ-SETUP-01
+    // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01
     if (msg.type === 'start') {
       if (phase === 'lobby' && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)
         && typeof msg.difficulty === 'string' && Object.hasOwn(RAW_TEXTS, msg.difficulty)) {
@@ -358,10 +368,12 @@ wss.on('connection', (ws) => {
     }
   });
 
-  // REQ-SESSION-01, REQ-SETUP-01, REQ-PASSAGE-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01
   ws.on('close', () => {
     players.delete(ws);
     if (players.size === 0) {
+      clearTimeout(startTimer);
+      startTimer = undefined;
       phase = 'lobby';
       finalScores = null;
       raceLength = null;

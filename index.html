@@ -23,16 +23,194 @@
   mark { color: #8c1818; border-radius: 3px; }
   .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
-  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-  .choice {
-    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 100px;
-    padding: 12px; border: 2px solid #aebaca; border-radius: 12px;
-    background: #f5f8fc; color: #172f50; font-size: 19px; font-weight: 650; cursor: pointer;
+  :root {
+    --glass-tint: #e3f1ffb3;
+    --glass-action-tint: #c6dff7e6;
+    --glass-ink: #172f50;
+    --glass-sheen: radial-gradient(ellipse at 30% 0%, #ffffffe6, transparent 70%),
+                   linear-gradient(180deg, #ffffff66, transparent 56%, #ffffff5c);
   }
-  .choice:hover:not(:disabled):not(:has(input:disabled)), .choice:has(input:checked) { border-color: #2458a6; background: #e6effc; }
-  .choice:focus-visible, .choice:has(input:focus-visible) { outline: 2px solid #2458a6; outline-offset: 3px; }
-  .choice:disabled, .choice:has(input:disabled) { background: #f2f2f2; border-color: #ccc; color: #595959; cursor: default; }
-  .choice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .choices {
+    --segments: 2;
+    --track-inset: 5px;
+    --track-edge: #b9c9de;
+    --track-fill: linear-gradient(115deg, #eef5fb, #dce8f7 50%, #edeffa);
+    --marker-position: 0%;
+    --marker-opacity: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--segments), minmax(0, 1fr));
+    position: relative;
+    isolation: isolate;
+    padding: var(--track-inset);
+    border: 1px solid var(--track-edge);
+    border-radius: 999px;
+    background: var(--track-fill);
+    box-shadow: inset 0 2px 6px #27334e14;
+  }
+  #lengthChoices { --segments: 3; }
+  .choices:where(:has(> .choice-suggested)) { --marker-opacity: 0.58; }
+  .choices:where(:has(> [aria-expanded="true"], input:checked)) { --marker-opacity: 1; }
+  .choices:where(:has(> :nth-child(2) > input:checked),
+    :not(:has(input:checked)):has(> .choice-suggested:nth-child(2))) {
+    --marker-position: 100%;
+  }
+  .choices:where(:has(> :enabled:focus-visible, > .choice > input:enabled:focus-visible)) {
+    --marker-position: 0%;
+    --marker-opacity: 1;
+  }
+  .choices:where(:has(> :nth-child(2):enabled:focus-visible, > :nth-child(2) > input:enabled:focus-visible)) {
+    --marker-position: 100%;
+  }
+  @media (hover: hover) {
+    .choices:where(:has(> :enabled:hover, > .choice:hover > input:enabled)) {
+      --marker-position: 0%;
+      --marker-opacity: 1;
+    }
+    .choices:where(:has(> :nth-child(2):enabled:hover, > :nth-child(2):hover > input:enabled)) {
+      --marker-position: 100%;
+    }
+  }
+  .choices::before {
+    content: "";
+    position: absolute;
+    inset: var(--track-inset) auto var(--track-inset) var(--track-inset);
+    box-sizing: border-box;
+    width: calc((100% - 2 * var(--track-inset)) / var(--segments));
+    transform: translateX(var(--marker-position));
+    opacity: var(--marker-opacity);
+    pointer-events: none;
+  }
+  .choices::before, .glass-button {
+    border: 1px solid #ffffffd9;
+    border-radius: 999px;
+    background: var(--glass-sheen), var(--glass-tint);
+    box-shadow: inset 0 1px 2px #fffc, inset 0 -3px 6px #fff8, 0 2px 7px #27334e3d;
+  }
+  .glass-button {
+    --glass-tint: var(--glass-action-tint);
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0.625rem 1rem;
+    border-color: color-mix(in srgb, var(--glass-ink) 55%, transparent);
+    color: var(--glass-ink);
+    font: 750 1rem/1.2 system-ui, sans-serif;
+    backdrop-filter: blur(8px) saturate(1.35);
+  }
+  .glass-button:disabled { opacity: 0.65; cursor: default; }
+  .glass-button:active:enabled { box-shadow: inset 0 2px 6px #27334e3d; }
+  .glass-button:focus-visible { outline: 2px solid var(--glass-ink); outline-offset: 3px; }
+  .loading-dots { display: inline-block; }
+  #joinBtn { min-width: 7.5rem; }
+  #startRace {
+    display: block;
+    width: min(100%, 16rem);
+    min-height: 4.25rem;
+    margin: clamp(1.25rem, 3vw, 2rem) auto 0;
+    font-size: 1.25rem;
+  }
+  #startRace[hidden] { display: none; }
+  .setup-exit { box-sizing: border-box; overflow: hidden; }
+  .choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 4.25rem;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--glass-ink);
+    font: 650 clamp(0.875rem, 3vw, 1.15rem)/1.2 system-ui, sans-serif;
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .choice input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+  @media (hover: hover) {
+    .glass-button:hover:enabled { filter: saturate(1.35); }
+  }
+  .choice:focus-visible, .choice:has(input:focus-visible) {
+    outline: 2px solid var(--glass-ink);
+    outline-offset: -3px;
+  }
+  .choice:is([aria-expanded="true"], :has(input:checked)) { font-weight: 750; }
+  .choice:disabled, .choice:has(input:disabled) {
+    color: #5b5562;
+    cursor: default;
+  }
+  @media (max-width: 24rem) {
+    #lengthChoices .choice { padding-inline: 2px; font-size: 0.8125rem; }
+  }
+  @media (forced-colors: active) {
+    .choices::before { border: 2px solid Highlight; }
+    .choice:is([aria-expanded="true"], :has(input:checked)) { text-decoration: underline; }
+    .choice:disabled, .choice:has(input:disabled) { color: GrayText; }
+  }
+  #joinView { position: relative; }
+  #login.join-exit {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    mask-image: linear-gradient(to left, transparent 47%, black 53%);
+    mask-size: 220% 100%;
+    mask-repeat: no-repeat;
+    mask-position: 0% 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-dots { animation: loading-dots 1.05s step-end infinite; }
+    @keyframes loading-dots {
+      from { clip-path: inset(0 66.6667% 0 0); }
+      33.3333% { clip-path: inset(0 33.3333% 0 0); }
+      66.6667%, to { clip-path: inset(0); }
+    }
+    #startRace { animation: glass-appear 220ms ease-out; }
+    .choices::before {
+      transition: transform 640ms cubic-bezier(0.32, 0.12, 0.42, 1), opacity 320ms ease-in-out;
+    }
+    @keyframes glass-appear {
+      from { opacity: 0; scale: 0.94; }
+      to { opacity: 1; scale: 1; }
+    }
+    #main:not(.hidden) { animation: lobby-fade-in 560ms ease-out 720ms backwards; }
+    #modeStep .choice { animation: mode-rise-in 500ms cubic-bezier(0.22, 1, 0.36, 1) 850ms backwards; }
+    #modeStep .choice + .choice { animation-delay: 1000ms; }
+    @keyframes lobby-fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes mode-rise-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .setup-reveal:not(.hidden) {
+      display: grid;
+      animation: reveal-setup 320ms ease-out;
+    }
+    .setup-reveal:not(.hidden) > .setup-reveal-content {
+      min-height: 0;
+      animation: clip-setup 320ms;
+    }
+    @keyframes reveal-setup {
+      from { grid-template-rows: 0fr; opacity: 0; }
+      to { grid-template-rows: 1fr; opacity: 1; }
+    }
+    @keyframes clip-setup {
+      from, to { overflow: hidden; }
+    }
+    #exercise:not(.hidden) { animation: first-round-in 320ms ease-out; }
+    @keyframes first-round-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  }
   #banner { font-size: 20px; font-weight: bold; margin: 12px 0; }
   .hidden { display: none; }
 </style>
@@ -40,9 +218,10 @@
 <body>
 <h1 id="title">RaceToC2 – Read and Complete</h1>
 
+<div id="joinView">
 <div id="login">
   <input id="name" placeholder="Your name" aria-label="Your name" maxlength="20">
-  <button id="joinBtn" type="button" aria-live="polite">Join</button>
+  <button id="joinBtn" class="glass-button" type="button" aria-live="polite">Join</button>
   <span id="joinStatus" role="status"></span>
 </div>
 
@@ -53,32 +232,37 @@
     <tbody id="board"></tbody>
   </table>
   <div id="setup" class="hidden">
-    <section id="modeStep" aria-labelledby="modeHeading">
-      <h2 id="modeHeading">Choose a game mode</h2>
-      <div class="choices">
-        <button id="raceMode" class="choice" type="button">Read and Complete</button>
-        <button class="choice" type="button" disabled>More modes coming soon</button>
-      </div>
-    </section>
-    <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
-      <h2 id="lengthHeading">Choose a race length</h2>
-      <div class="choices">
-        <label class="choice"><input type="radio" name="length" value="sprint" required> Sprint</label>
-        <label class="choice"><input type="radio" name="length" value="long-distance"> Long-distance</label>
-        <label class="choice"><input type="radio" name="length" value="marathon" disabled> Marathon</label>
-      </div>
-      <fieldset>
-        <legend>Difficulty</legend>
+    <div id="setupOptions">
+      <section id="modeStep" aria-labelledby="modeHeading">
+        <h2 id="modeHeading">Choose a game mode</h2>
         <div class="choices">
-          <label class="choice"><input type="radio" name="difficulty" value="B2" required> B2</label>
-          <label class="choice"><input type="radio" name="difficulty" value="C2"> C2</label>
+          <button id="raceMode" class="choice choice-suggested" type="button" aria-controls="lengthStep" aria-expanded="false">Read and Complete</button>
+          <button class="choice" type="button" disabled>More modes coming soon</button>
         </div>
-      </fieldset>
-      <div class="choice-actions">
-        <button id="backToModes" type="button">Back</button>
-        <button type="submit">Start race</button>
-      </div>
-    </form>
+      </section>
+      <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
+        <div class="setup-reveal">
+          <div class="setup-reveal-content">
+            <h2 id="lengthHeading" tabindex="-1">Choose a race length</h2>
+            <div id="lengthChoices" class="choices" role="radiogroup" aria-labelledby="lengthHeading">
+              <label class="choice"><input type="radio" name="length" value="sprint" required><span>Sprint</span></label>
+              <label class="choice choice-suggested"><input type="radio" name="length" value="long-distance"><span>Long-distance</span></label>
+              <label class="choice"><input type="radio" name="length" value="marathon" disabled><span>Marathon</span></label>
+            </div>
+          </div>
+        </div>
+        <div id="difficultyStep" class="setup-reveal hidden">
+          <div class="setup-reveal-content">
+            <h2 id="difficultyHeading">Choose a difficulty</h2>
+            <div class="choices" role="radiogroup" aria-labelledby="difficultyHeading">
+              <label class="choice choice-suggested"><input type="radio" name="difficulty" value="B2" required><span>B2</span></label>
+              <label class="choice"><input type="radio" name="difficulty" value="C2"><span>C2</span></label>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <button id="startRace" class="glass-button" type="submit" form="lengthStep" aria-live="polite" hidden>Start race</button>
   </div>
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
@@ -93,6 +277,7 @@
   </section>
   <p id="complete" aria-live="polite"></p>
 </div>
+</div>
 
 <script>
 // REQ-SESSION-01
@@ -102,12 +287,45 @@ let passage, gaps, letters, reviewTimer;
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
-// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01
+// REQ-JOIN-01, REQ-START-01
+function showLoadingLabel(element, label) {
+  if (element.textContent === `${label}...`) return;
+  const dots = document.createElement('span');
+  dots.className = 'loading-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  dots.textContent = '...';
+  element.replaceChildren(label, dots);
+}
+
+// REQ-JOIN-01
+function revealGame() {
+  const login = $('login');
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches && typeof login.animate === 'function') {
+    login.inert = true;
+    login.classList.add('join-exit');
+    const sweep = login.animate([
+      { offset: 0, transform: 'none', maskPosition: '0% 0', opacity: 1, easing: 'ease-out' },
+      { offset: 0.14, transform: 'translateX(2px) rotate(0.25deg)', easing: 'ease-in-out' },
+      { offset: 0.28, transform: 'translateX(-2px) rotate(-0.25deg)', easing: 'ease-in-out' },
+      { offset: 0.4, transform: 'none', maskPosition: '0% 0', opacity: 1, easing: 'ease-in-out' },
+      { offset: 1, transform: 'none', maskPosition: '100% 0', opacity: 0 },
+    ], { duration: 900, fill: 'forwards' });
+    sweep.onfinish = () => {
+      login.classList.add('hidden');
+      login.classList.remove('join-exit');
+    };
+  } else {
+    login.classList.add('hidden');
+  }
+  $('main').classList.remove('hidden');
+}
+
+// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01
 $('joinBtn').onclick = () => {
   const button = $('joinBtn');
   const status = $('joinStatus');
   button.disabled = true;
-  button.textContent = 'Joining…';
+  showLoadingLabel(button, 'Joining');
   status.textContent = '';
   myName = $('name').value.trim() || 'Player';
   const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
@@ -119,7 +337,14 @@ $('joinBtn').onclick = () => {
   };
   connection.onclose = () => {
     clearTimeout(timeout);
-    if (joined) return;
+    if (joined) {
+      const start = $('startRace');
+      if (start.disabled && !passage) {
+        start.textContent = 'Start race';
+        $('banner').textContent = 'Connection lost. Reload to rejoin.';
+      }
+      return;
+    }
     button.textContent = 'Join';
     button.disabled = false;
     status.textContent = 'Could not join the lobby. Please try again.';
@@ -129,8 +354,7 @@ $('joinBtn').onclick = () => {
     if (!joined && (message.type === 'state' || message.type === 'passage')) {
       joined = true;
       clearTimeout(timeout);
-      $('login').classList.add('hidden');
-      $('main').classList.remove('hidden');
+      revealGame();
     }
     handle(message);
   };
@@ -138,31 +362,81 @@ $('joinBtn').onclick = () => {
 // REQ-SETUP-01
 $('raceMode').onclick = () => {
   const form = $('lengthStep');
-  $('modeStep').classList.add('hidden');
+  if (!form.classList.contains('hidden')) return;
+  form.reset();
+  $('startRace').hidden = true;
+  $('difficultyStep').classList.add('hidden');
+  $('raceMode').setAttribute('aria-expanded', 'true');
   form.classList.remove('hidden');
-  (form.querySelector('input:checked') || form.querySelector('input')).focus();
+  $('lengthHeading').focus({ preventScroll: true });
 };
 
 // REQ-SETUP-01
-$('backToModes').onclick = () => {
-  $('lengthStep').classList.add('hidden');
-  $('modeStep').classList.remove('hidden');
-  $('raceMode').focus();
+$('lengthChoices').onchange = () => {
+  $('difficultyStep').classList.remove('hidden');
 };
 
-// REQ-SESSION-01, REQ-SETUP-01
+// REQ-SETUP-01
+$('difficultyStep').onchange = (event) => {
+  const form = $('lengthStep');
+  $('startRace').hidden = form.classList.contains('hidden')
+    || event.currentTarget.classList.contains('hidden')
+    || !form.matches(':valid');
+};
+
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
+  const start = $('startRace');
+  if (start.hidden || start.disabled) return;
+  if (ws.readyState !== WebSocket.OPEN) {
+    $('banner').textContent = 'Connection lost. Reload to rejoin.';
+    return;
+  }
   const setup = new FormData(event.currentTarget);
+  showStartingRace();
   ws.send(JSON.stringify({
     type: 'start', mode: 'race', length: setup.get('length'), difficulty: setup.get('difficulty')
   }));
 };
 
-// REQ-HOST-01, REQ-PASSAGE-02
+// REQ-START-01
+function showStartingRace() {
+  const button = $('startRace');
+  if (button.disabled) return;
+  showLoadingLabel(button, 'Starting race');
+  button.disabled = true;
+  collapseSetup(button.offsetParent ? $('setupOptions') : $('setup'));
+}
+
+// REQ-START-01
+function collapseSetup(panel) {
+  if (panel.classList.contains('hidden')) return;
+  panel.inert = true;
+  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches || typeof panel.animate !== 'function') {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.add('setup-exit');
+  const height = panel.getBoundingClientRect().height;
+  const collapse = panel.animate([
+    { height: `${height}px`, opacity: 1 },
+    { height: '0px', paddingBlock: '0px', borderBlockWidth: '0px', opacity: 0 },
+  ], { duration: 600, easing: 'ease-out', fill: 'forwards' });
+  collapse.onfinish = () => {
+    panel.classList.add('hidden');
+    panel.classList.remove('setup-exit');
+    collapse.cancel();
+  };
+}
+
+// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01
 function handle(m) {
   if (m.type === 'state') renderState(m);
-  if (m.type === 'passage') renderPassage(m);
+  if (m.type === 'passage') {
+    $('setup').classList.add('hidden');
+    renderPassage(m);
+  }
   if (m.type === 'result' && m.index === passage?.index) renderResult(m);
   if (m.type === 'complete') {
     $('exercise').classList.add('hidden');
@@ -170,7 +444,7 @@ function handle(m) {
   }
 }
 
-// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01, REQ-SCORE-01
+// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01
 function renderState(s) {
   const body = $('board');
   body.innerHTML = '';
@@ -182,7 +456,20 @@ function renderState(s) {
     body.appendChild(tr);
   });
   const banner = $('banner');
-  $('setup').classList.toggle('hidden', s.phase !== 'lobby');
+  if (s.phase === 'lobby') {
+    $('setup').classList.remove('hidden');
+    banner.textContent = 'Waiting for players. Start when everyone is ready.';
+    return;
+  }
+  if (s.phase === 'starting') {
+    showStartingRace();
+    if (!$('startRace').offsetParent) {
+      showLoadingLabel(banner, 'Starting race');
+      return;
+    }
+  } else {
+    $('setup').classList.add('hidden');
+  }
   if (s.phase === 'finished') {
     clearInterval(reviewTimer);
     for (const id of ['title', 'exercise', 'complete']) {
@@ -198,9 +485,7 @@ function renderState(s) {
     }
     return;
   }
-  banner.textContent = s.phase === 'lobby'
-    ? 'Waiting for players. Start when everyone is ready.'
-    : `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
+  banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
 }
 
 // REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SCORE-02

@@ -5,6 +5,9 @@
   --lime: #e2fb55;
   --pink: #ff74bd;
   --lavender: #e3d1fa;
+  --glass-tint: #f2ffaac9;
+  --glass-action-tint: #e2fb55d9;
+  --glass-ink: var(--plum);
 }
 
 html {
@@ -58,7 +61,7 @@ body {
   font: inherit;
 }
 
-button {
+button:where(:not(.choice, .glass-button)) {
   min-height: 2.75rem;
   border: 2px solid var(--plum);
   border-radius: 0.5rem;
@@ -68,29 +71,14 @@ button {
   font-weight: 750;
 }
 
-button:hover:enabled { background: var(--pink); }
-#backToModes { background: var(--cream); }
+button:where(:not(.choice, .glass-button)):hover:enabled { background: var(--pink); }
 
-.choice {
-  min-height: 4.5rem;
-  border-color: var(--plum);
-  background: var(--lavender);
-  color: var(--plum);
-  box-shadow: 3px 3px var(--plum);
+.choices {
+  --track-edge: #ac93b1;
+  --track-fill: linear-gradient(115deg, #f8e9f9, var(--lavender) 52%, #ffdeee);
 }
 
-.choice:hover:not(:disabled):not(:has(input:disabled)) {
-  border-color: var(--plum);
-  background: var(--pink);
-}
-
-.choice:has(input:checked) {
-  border-color: var(--plum);
-  background: var(--lime);
-}
-
-button:disabled,
-.choice:has(input:disabled) {
+button:where(:not(.choice, .glass-button)):disabled {
   border-color: #897a89;
   background: #e9e1d7;
   box-shadow: none;
@@ -98,24 +86,12 @@ button:disabled,
   cursor: default;
 }
 
-input[type="radio"] { accent-color: var(--plum); }
-
-button:focus-visible,
-#name:focus-visible,
-.choice:has(input:focus-visible) {
+button:where(:not(.choice, .glass-button)):focus-visible,
+#name:focus-visible {
   outline: 3px dashed var(--plum);
   outline-offset: 4px;
 }
 
-fieldset {
-  min-width: 0;
-  margin: 1.25rem 0 0;
-  padding: 0.75rem 1rem 1rem;
-  border: 1px solid var(--plum);
-  border-radius: 0.65rem;
-}
-
-legend { padding-inline: 0.4rem; font-weight: 750; }
 table { background: var(--paper); }
 th, td { border-color: var(--plum); }
 th { background: var(--plum); color: var(--cream); }
