@@ -105,7 +105,7 @@ a:focus-visible {
   font-weight: 650;
 }
 
-.practice-link {
+.lesson-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -120,16 +120,16 @@ a:focus-visible {
   text-decoration: none;
 }
 
-.practice-link:hover {
+.lesson-link:hover {
   background: var(--cream);
 }
 
-.practice-link:active {
+.lesson-link:active {
   box-shadow: 1px 2px 0 var(--pink);
   transform: translate(3px, 3px);
 }
 
-.practice-link:focus-visible {
+.lesson-link:focus-visible {
   outline-color: var(--cream);
 }
 
