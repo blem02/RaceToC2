@@ -9,7 +9,7 @@ const routes = new Map([
   ['/', page],
   ['/index.html', page],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
-  ['/assets/reading-spiral.png', ['assets/reading-spiral.png', 'image/png']],
+  ['/assets/reading-spiral.png', ['../assets/reading-spiral.png', 'image/png']],
 ]);
 
 // REQ-UI-PREVIEW-01

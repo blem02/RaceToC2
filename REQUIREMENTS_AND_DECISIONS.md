@@ -19,7 +19,7 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission. Apply a delay for any incorrect submission. Sprint waits five seconds per incorrect word, Long-distance waits five seconds plus one second per incorrect word, and Marathon waits one second per incorrect word. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. Enter activates Next exercise or Finish when that action is visible and unlocked. |
 | REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. Announce the Sprint winner when a player reaches five points. |
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
-| REQ-UI-PREVIEW-01 | Apply a responsive retro stylesheet to the existing game on the UI test branch. Use the existing lobby, game mode, race length, difficulty, and race controls. On that branch, `npm start` serves the styled game on port 3000 by default and `npm run start:game` starts the original visual version. |
+| REQ-UI-PREVIEW-01 | Serve the playable game with the responsive retro design and its local assets on every launch. Use the shared lobby, game mode, race length, difficulty, and race controls. `npm start` serves the game on port 3000 by default. The separate preview server serves the learning-home prototype using the shared illustration. |
 
 ## Traceability
 
@@ -31,11 +31,11 @@ Add or update requirements when game behavior changes and tag each new or change
 
 ### 2026-12-03 · Prototyped a learning home page
 
-- **Served the UI experiment independently of the multiplayer game.** The game server serves its single race page for every HTTP path. A separate static entry point in `ui-preview/` keeps the prototype out of that routing and lets reviewers explore the home page and lesson path with a single static server. REQ-UI-PREVIEW-01, REQ-HOST-01
+- **Served the UI experiment independently of the multiplayer game.** A separate static entry point in `ui-preview/` lets reviewers explore the home page and lesson path on their own. The prototype and the playable game use the same reading illustration. REQ-UI-PREVIEW-01, REQ-HOST-01
 
-- **Applied the theme to the playable prototype.** The static mockup demonstrated the visual direction. The game server now loads the theme from `ui-preview/game.css` when requested, using one copy of the game client and the same WebSocket flow for both styles. REQ-UI-PREVIEW-01, REQ-SETUP-01, REQ-HOST-01
+- **Promoted the retro design to the playable game.** The static mockup established the visual direction. The game client now links directly to the production stylesheet and the server serves the same design on every launch. This gives local runs and deployments a single launch path for the lobby, setup, and multiplayer race. REQ-UI-PREVIEW-01, REQ-SETUP-01, REQ-HOST-01
 
-  From the repository root on the UI test branch, run `npm start` and open `http://localhost:3000/`. To compare with the original styling, stop the server and run `npm run start:game`.
+  From the repository root, run `npm start` and open `http://localhost:3000/`.
 
 - **Used one glass marker to suggest, preview, and show choices.** The marker slides from the suggestion or current selection to the option under the pointer. The selected label stays bold during the preview. CSS reads the native form state directly, preserving arrow-key navigation and validation in both themes. REQ-SETUP-01, REQ-UI-PREVIEW-01
 

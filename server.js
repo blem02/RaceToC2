@@ -7,10 +7,9 @@ const { WebSocketServer } = require('ws');
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
 // REQ-UI-PREVIEW-01
-const retroUi = process.argv.includes('--retro-ui');
-const retroAssets = new Map([
-  ['/ui-preview/game.css', 'text/css; charset=utf-8'],
-  ['/ui-preview/assets/reading-spiral.png', 'image/png'],
+const gameAssets = new Map([
+  ['/assets/game.css', 'text/css; charset=utf-8'],
+  ['/assets/reading-spiral.png', 'image/png'],
 ]);
 // REQ-SCORE-01
 const SPRINT_TARGET = 5;
@@ -264,22 +263,13 @@ function finishGame() {
 // REQ-HOST-01, REQ-UI-PREVIEW-01
 const server = http.createServer((req, res) => {
   const assetPath = req.url.split('?')[0];
-  const assetType = retroUi && retroAssets.get(assetPath);
-  if (assetType) {
-    fs.readFile(path.join(__dirname, assetPath), (err, data) => {
-      if (err) { res.writeHead(500); return res.end('Internal server error'); }
-      res.writeHead(200, { 'Content-Type': assetType, 'Cache-Control': 'no-store' });
-      res.end(data);
-    });
-    return;
-  }
-
-  fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
+  const assetType = gameAssets.get(assetPath);
+  const filename = assetType ? assetPath.slice(1) : 'index.html';
+  fs.readFile(path.join(__dirname, filename), (err, data) => {
     if (err) { res.writeHead(500); return res.end('Internal server error'); }
-    if (retroUi) {
-      data = data.toString().replace('</head>', '<link rel="stylesheet" href="/ui-preview/game.css">\n</head>');
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    const headers = { 'Content-Type': assetType ?? 'text/html; charset=utf-8' };
+    if (assetType) headers['Cache-Control'] = 'no-store';
+    res.writeHead(200, headers);
     res.end(data);
   });
 });
