@@ -14,11 +14,11 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | REQ-ENTRY-01 | Provide one labeled input per missing letter. Accept A–Z regardless of case, advance focus on entry, and select the current letter on focus. Backspace clears a filled box in place or, from an empty box, clears and focuses the previous box if one exists. |
 | REQ-PASSAGE-02 | Submit the current passage once and accept answers only from joined, active players for their current passage. Require one answer per gap with valid characters and length. Advance through the active queue and show the player's score when they complete the last passage in Sprint or Marathon. |
 | REQ-SCORE-01 | Award one point per correctly completed word, ignoring case. The first Sprint player to reach five points wins immediately and ends the race for everyone. Sprint also ends if all remaining players complete their five sentences. Marathon ends when a player reaches 15 points or all remaining players have completed their passages. |
-| REQ-SCORE-02 | Long-distance is a race to 20 with no fixed round count. Use five gaps at scores 0–5, four at 6–9, three at 10–14, two at 15–16, and one at 17–19. At 17 or above, use a single sentence. The server selects the gaps and awards one point per correct word. The client shows the maximum available points before revealing the exercise. |
+| REQ-SCORE-02 | Long-distance is a race to 20 with no fixed round count. Use five gaps at scores 0–5, four at 6–9, three at 10–14, two at 15–16, and one at 17–19. At 17 or above, use a single sentence. The server selects the gaps and awards one point per correct word. The client shows the maximum available points above the exercise and opens each round directly. |
 | REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission. Apply a delay for any incorrect submission. Sprint waits five seconds per incorrect word, Long-distance waits five seconds plus one second per incorrect word, and Marathon waits one second per incorrect word. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. Enter activates Next exercise or Finish when that action is visible and unlocked. |
 | REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. Announce the Sprint winner when a player reaches five points. |
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
-| REQ-UI-PREVIEW-01 | Provide a standalone, responsive home-page experiment with a retro illustration and a lesson path for the existing practice formats. The main action jumps to the lesson path on the same page. The preview has no learner metrics, streaks, or achievement messages. On the UI test branch, `npm start` serves the preview locally on port 3000 by default and `npm run start:game` starts the multiplayer game. |
+| REQ-UI-PREVIEW-01 | Apply a responsive retro stylesheet to the existing game on the UI test branch. Use the existing lobby, game mode, race length, difficulty, and race controls. On that branch, `npm start` serves the styled game on port 3000 by default and `npm run start:game` starts the original visual version. |
 
 ## Traceability
 
@@ -32,7 +32,9 @@ Add or update requirements when game behavior changes and tag each new or change
 
 - **Served the UI experiment independently of the multiplayer game.** The game server serves its single race page for every HTTP path. A separate static entry point in `ui-preview/` keeps the prototype out of that routing and lets reviewers explore the home page and lesson path with a single static server. REQ-UI-PREVIEW-01, REQ-HOST-01
 
-  From the repository root on the UI test branch, run `npm start` and open `http://localhost:3000/`. To run the original game on the same port, stop the preview and run `npm run start:game`.
+- **Applied the theme to the playable prototype.** The static mockup demonstrated the visual direction. The game server now loads the theme from `ui-preview/game.css` when requested, using one copy of the game client and the same WebSocket flow for both styles. REQ-UI-PREVIEW-01, REQ-SETUP-01, REQ-HOST-01
+
+  From the repository root on the UI test branch, run `npm start` and open `http://localhost:3000/`. To compare with the original styling, stop the server and run `npm run start:game`.
 
 ### 2026-12-03 · Implemented the Sprint format
 
