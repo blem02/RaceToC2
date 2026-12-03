@@ -18,6 +18,7 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission. Apply a delay for any incorrect submission. Sprint waits five seconds per incorrect word, Long-distance waits five seconds plus one second per incorrect word, and Marathon waits one second per incorrect word. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. Enter activates Next exercise or Finish when that action is visible and unlocked. |
 | REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. Announce the Sprint winner when a player reaches five points. |
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
+| REQ-UI-PREVIEW-01 | Provide a standalone, responsive home-page experiment with a retro illustration, a lesson path for the existing practice formats, and a link to the local game lobby. The preview has no learner metrics, streaks, or achievement messages. |
 
 ## Traceability
 
@@ -26,6 +27,12 @@ JavaScript comments identify the requirements implemented by the following funct
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
 ## Key decisions and challenges
+
+### 2026-12-03 · Prototyped a learning home page
+
+- **Served the UI experiment independently of the multiplayer game.** The game server serves its single race page for every HTTP path. A separate static entry point in `ui-preview/` keeps the prototype out of that routing and makes it possible to review the design with the game running on its normal port. The practice button hands off to the existing lobby. REQ-UI-PREVIEW-01, REQ-HOST-01
+
+  From the repository root, run `python3 -m http.server 4173 --bind 127.0.0.1 --directory ui-preview` and open `http://localhost:4173/`. Run `npm start` in a second terminal to make the practice link available on the default game port.
 
 ### 2026-12-03 · Implemented the Sprint format
 
