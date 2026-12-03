@@ -8,15 +8,16 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | --- | --- |
 | REQ-HOST-01 | Serve the browser client over HTTP and exchange JSON messages over WebSocket on the same host. Use a secure WebSocket when the page is served over HTTPS. |
 | REQ-SESSION-01 | Let players join a shared lobby with a display name of up to 20 characters. Any joined player can start the race from the lobby. Players joining during a race begin at the first passage. Remove disconnected players and return to the lobby when everyone leaves. |
-| REQ-SETUP-01 | Offer Race and a disabled future-mode placeholder as large lobby tiles. Require a choice of Sprint, Long-distance, or Marathon and B2 or C2 before starting Race. The server validates and shares both choices and clears them when the lobby resets. |
-| REQ-PASSAGE-01 | Use separate B2 and C2 banks for passages and one-sentence final tasks. Shuffle both queues at race start. Players share the initial order for each queue, including late joiners. In Long-distance, reshuffle each player’s queue when exhausted and avoid repeating the previous text immediately. Show intact words, visible prefixes, punctuation, and the number of missing letters. Keep the missing letters on the server until grading. |
+| REQ-JOIN-01 | Show an English loading label and disable Join while the connection and lobby entry are pending. Reveal the game on the first server state or exercise message. If the connection closes during joining or no response arrives within ten seconds, re-enable Join and show a retry message. |
+| REQ-SETUP-01 | Offer Read and Complete and a disabled future-mode placeholder as large lobby tiles. Require a choice of Sprint or Long-distance and B2 or C2 before starting Read and Complete. Show Marathon as a greyed-out, disabled option. The server validates and shares both choices and clears them when the lobby resets. |
+| REQ-PASSAGE-01 | Use separate B2 and C2 banks for passages, Sprint sentences, and Long-distance final tasks. Sprint draws five distinct sentences from the shuffled bank for the selected level, each with one gap. Shuffle the queues at race start. Players share the initial order for each queue, including late joiners. In Long-distance, reshuffle each player’s queue when exhausted and avoid repeating the previous text immediately. Show intact words, visible prefixes, punctuation, and the number of missing letters. Keep the missing letters on the server until grading. |
 | REQ-ENTRY-01 | Provide one labeled input per missing letter. Accept A–Z regardless of case, advance focus on entry, and select the current letter on focus. Backspace clears a filled box in place or, from an empty box, clears and focuses the previous box if one exists. |
 | REQ-PASSAGE-02 | Submit the current passage once and accept answers only from joined, active players for their current passage. Require one answer per gap with valid characters and length. Advance through the active queue and show the player's score when they complete the last passage in Sprint or Marathon. |
-| REQ-SCORE-01 | Award one point per correctly completed word, ignoring case. In Sprint and Marathon, end the shared race when a player reaches 15 points or all remaining players have completed their passages. |
+| REQ-SCORE-01 | Award one point per correctly completed word, ignoring case. The first Sprint player to reach five points wins immediately and ends the race for everyone. Sprint also ends if all remaining players complete their five sentences. Marathon ends when a player reaches 15 points or all remaining players have completed their passages. |
 | REQ-SCORE-02 | Long-distance is a race to 20 with no fixed round count. Use five gaps at scores 0–5, four at 6–9, three at 10–14, two at 15–16, and one at 17–19. At 17 or above, use a single sentence. The server selects the gaps and awards one point per correct word. The client shows the maximum available points before revealing the exercise. |
-| REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission and after one second per incorrect word otherwise, including when every word is incorrect. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. |
-| REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. |
-| REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. |
+| REQ-REVIEW-01 | While the race continues, mark correct and incorrect answers. Show a success indicator for a perfect submission or a corrected passage highlighting the mistakes. Unlock the next passage or completion immediately after a perfect submission. Apply a delay for any incorrect submission. Sprint waits five seconds per incorrect word, Long-distance waits five seconds plus one second per incorrect word, and Marathon waits one second per incorrect word. Enforce the wait on the server, show the countdown in the browser, and let players stay on the review until they choose to continue. Enter activates Next exercise or Finish when that action is visible and unlocked. |
+| REQ-BOARD-01 | Broadcast scores in descending order and show race status, scores against the target, and the current player's row. Freeze the standings when the race ends and leave the final scoreboard visible. Announce the Sprint winner when a player reaches five points. |
+| REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
 
 ## Traceability
 
@@ -25,6 +26,13 @@ JavaScript comments identify the requirements implemented by the following funct
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
 ## Key decisions and challenges
+
+### 2026-12-03 · Implemented the Sprint format
+
+- **Reused the B2 and C2 sentence banks for Sprint.** Each player gets the same shuffled sequence of five one-gap sentences, with one point available per sentence. The existing scoring and completion rules support both a five-point win and a final ranking when everyone finishes below five. REQ-PASSAGE-01, REQ-SCORE-01
+- **Gave Sprint its own sentence banks.** Authored five sentences per level so Sprint exercises and Long-distance final tasks can be revised independently and players encounter different material across the two formats. REQ-PASSAGE-01
+
+- **Expanded each Sprint bank to ten sentences.** Sampling five from a shared shuffled bank adds variety between races while keeping the same set and order for all players in one race. REQ-PASSAGE-01
 
 ### 2026-12-02 · Added difficulty and score-dependent Long-distance rounds
 

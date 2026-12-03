@@ -7,23 +7,39 @@ const { WebSocketServer } = require('ws');
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
 // REQ-SCORE-01
-const STANDARD_TARGET = 15;
+const SPRINT_TARGET = 5;
+const MARATHON_TARGET = 15;
+// REQ-PASSAGE-01
+const SPRINT_ROUNDS = 5;
 // REQ-SCORE-02
 const LONG_DISTANCE_TARGET = 20;
 // REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
+const SPRINT_REVIEW_MS_PER_ERROR = 5000;
+const LONG_DISTANCE_REVIEW_BASE_MS = 5000;
 
 // REQ-SETUP-01
 const RACE_LENGTHS = new Map([
   ['sprint', 'Sprint'],
-  ['long-distance', 'Long-distance'],
-  ['marathon', 'Marathon']
+  ['long-distance', 'Long-distance']
 ]);
 
 // REQ-PASSAGE-01
 // A pipe separates the visible prefix from the missing letters.
 const RAW_TEXTS = {
   B2: {
+    sprintTasks: [
+      `We borrowed an umb|rella from the hotel when it started to rain.`,
+      `The technician repa|ired my laptop by replacing its faulty keyboard.`,
+      `Passengers were asked to fast|en their seat belts before the plane took off.`,
+      `The website lets you comp|are the prices of several hotels on one page.`,
+      `Her driving instructor advi|sed her to practise parking on a quiet street.`,
+      `The museum has a separate entr|ance for visitors who have already bought tickets.`,
+      `If the parcel arrives while I am out, please lea|ve it with my neighbour.`,
+      `The shop agreed to ref|und the full price when I returned the faulty lamp.`,
+      `We asked the waiter to recom|mend a local dish because we had never eaten there before.`,
+      `The volunteers coll|ected rubbish along the river and filled twelve bags by lunchtime.`
+    ],
     passages: [
       `When the library exten|ded its opening hours, the staff expec|ted more evening visitors. The first week was qui|et. Then a group of students asked to reser|ve a table for a study session. Soon the reading room was full on Thurs|days. The library began to lend char|gers and keep a few desks avail|able for people who preferred to work alone.`,
       `A local bakery stopped using plastic bags last spr|ing. At first, some custo|mers forgot to bring their own. The owner put a remin|der on the door and offered paper bags for a small ch|arge. Within a month, most regulars had chan|ged their habits. The owner now spends less on pack|aging and donates the savings to a neigh|bourhood garden.`,
@@ -39,6 +55,18 @@ const RAW_TEXTS = {
     ]
   },
   C2: {
+    sprintTasks: [
+      `The spokesperson prevar|icated when pressed for a date, offering three different answers without committing to any of them.`,
+      `To obv|iate the need for a second hearing, the judge asked both sides to settle the disputed facts in advance.`,
+      `The two clauses are irrec|oncilable because one expressly prohibits what the other requires.`,
+      `The revised foreword exc|ises every reference to the dispute, leaving readers unaware that it took place.`,
+      `By answering a question about causation with figures that showed only correlation, the witness confl|ated two distinct claims.`,
+      `Although the rules never expressly forbade the practice, the board's silence amounted to tac|it approval.`,
+      `The minister's equiv|ocation allowed both factions to leave the meeting convinced she had endorsed their opposing proposals.`,
+      `The editor expun|ged every reference to the witness from the official record, including the footnotes that named her.`,
+      `Rather than address the substance of the complaint, the reply rehearsed the same threadbare plat|itudes about listening and learning.`,
+      `The witness's account was inad|missible because the evidence had been obtained without a warrant.`
+    ],
     passages: [
       `The archive was surpri|singly quiet. Its catalogue, however, was a patch|work of descriptions written over a century. Early entries treated anonymous letters as negl|igible, while later ones teased out clues about their authors. A new search tool made the discrep|ancy obvious. It also exposed a dilemma: standardising the entries would make them easier to find, but could eff|ace evidence of how the collection had been interpreted. The archivist kept both versions and annot|ated the differences.`,
       `The mayor called the proposal modest. It was any|thing but. By redefining which buildings qualified as vacant, it would make dozens of proper|ties liable for a new levy. Critics seized on the apparent incon|sistency. Supporters countered that an exemption for renovation had become a loop|hole for speculative owners. The committee asked for clearer criteria, though it remained equiv|ocal about when they should take effect. For now, the old rules pre|vail.`,
@@ -131,7 +159,7 @@ function sendPassage(ws, player) {
 }
 
 // ---------------------------------------------------------------
-// Spielzustand (eine Lobby für alle)
+// Game state (one shared lobby)
 // ---------------------------------------------------------------
 // REQ-SESSION-01, REQ-BOARD-01
 let phase = 'lobby'; // lobby | running | finished
@@ -145,7 +173,8 @@ let raceTexts = null;
 
 // REQ-SCORE-01, REQ-SCORE-02
 function scoreTarget() {
-  return raceLength === 'long-distance' ? LONG_DISTANCE_TARGET : STANDARD_TARGET;
+  if (raceLength === 'sprint') return SPRINT_TARGET;
+  return raceLength === 'long-distance' ? LONG_DISTANCE_TARGET : MARATHON_TARGET;
 }
 
 // REQ-HOST-01
@@ -187,9 +216,10 @@ function resetPlayer(player) {
 function startGame(length, level) {
   raceLength = length;
   difficulty = level;
-  const { passages, finalTasks } = RAW_TEXTS[level];
+  const { passages, sprintTasks, finalTasks } = RAW_TEXTS[level];
+  const shuffledPassages = shuffle((length === 'sprint' ? sprintTasks : passages).map(parseText));
   raceTexts = {
-    passages: shuffle(passages.map(parseText)),
+    passages: length === 'sprint' ? shuffledPassages.slice(0, SPRINT_ROUNDS) : shuffledPassages,
     finalTasks: shuffle(finalTasks.map(parseText))
   };
   phase = 'running';
@@ -218,7 +248,7 @@ function finishGame() {
 // REQ-HOST-01
 const server = http.createServer((req, res) => {
   fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
-    if (err) { res.writeHead(500); return res.end('Fehler'); }
+    if (err) { res.writeHead(500); return res.end('Internal server error'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(data);
   });
@@ -277,7 +307,9 @@ wss.on('connection', (ws) => {
       const correctCount = results.filter((result) => result.correct).length;
       // REQ-REVIEW-01
       const errorCount = results.length - correctCount;
-      const reviewMs = errorCount * REVIEW_MS_PER_ERROR;
+      const reviewMsPerError = raceLength === 'sprint' ? SPRINT_REVIEW_MS_PER_ERROR : REVIEW_MS_PER_ERROR;
+      const baseReviewMs = raceLength === 'long-distance' && errorCount > 0 ? LONG_DISTANCE_REVIEW_BASE_MS : 0;
+      const reviewMs = baseReviewMs + errorCount * reviewMsPerError;
       // REQ-SCORE-01, REQ-SCORE-02
       player.score += correctCount;
       if (player.score >= scoreTarget()) {
@@ -321,4 +353,4 @@ wss.on('connection', (ws) => {
 });
 
 // REQ-HOST-01
-server.listen(PORT, () => console.log(`Läuft auf http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Listening at http://localhost:${PORT}`));

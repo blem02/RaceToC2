@@ -1,7 +1,7 @@
 {
   "name": "det-race",
   "version": "0.1.0",
-  "description": "Multiplayer-Prototyp: DET 'Read and Complete' als Rennen",
+  "description": "Multiplayer race based on DET Read and Complete exercises",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

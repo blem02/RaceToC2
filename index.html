@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DET Race – Prototyp</title>
+<title>DET Race</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; line-height: 1.9; }
   table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
@@ -29,63 +29,64 @@
     padding: 12px; border: 2px solid #aebaca; border-radius: 12px;
     background: #f5f8fc; color: #172f50; font-size: 19px; font-weight: 650; cursor: pointer;
   }
-  .choice:hover:not(:disabled), .choice:has(input:checked) { border-color: #2458a6; background: #e6effc; }
+  .choice:hover:not(:disabled):not(:has(input:disabled)), .choice:has(input:checked) { border-color: #2458a6; background: #e6effc; }
   .choice:focus-visible, .choice:has(input:focus-visible) { outline: 2px solid #2458a6; outline-offset: 3px; }
-  .choice:disabled { background: #f2f2f2; color: #595959; cursor: default; }
+  .choice:disabled, .choice:has(input:disabled) { background: #f2f2f2; border-color: #ccc; color: #595959; cursor: default; }
   .choice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   #banner { font-size: 20px; font-weight: bold; margin: 12px 0; }
   .hidden { display: none; }
 </style>
 </head>
 <body>
-<h1 id="title">DET Race – Read &amp; Complete</h1>
+<h1 id="title">DET Race – Read and Complete</h1>
 
 <div id="login">
-  <input id="name" placeholder="Dein Name" maxlength="20">
-  <button id="joinBtn">Beitreten</button>
+  <input id="name" placeholder="Your name" aria-label="Your name" maxlength="20">
+  <button id="joinBtn" type="button" aria-live="polite">Join</button>
+  <span id="joinStatus" role="status"></span>
 </div>
 
 <div id="main" class="hidden">
   <div id="banner"></div>
   <table>
-    <thead><tr><th>#</th><th>Name</th><th>Punkte</th></tr></thead>
+    <thead><tr><th>#</th><th>Name</th><th>Points</th></tr></thead>
     <tbody id="board"></tbody>
   </table>
   <div id="setup" class="hidden">
     <section id="modeStep" aria-labelledby="modeHeading">
-      <h2 id="modeHeading">Spielmodus wählen</h2>
+      <h2 id="modeHeading">Choose a game mode</h2>
       <div class="choices">
-        <button id="raceMode" class="choice" type="button">Race</button>
-        <button class="choice" type="button" disabled>Weitere Modi folgen</button>
+        <button id="raceMode" class="choice" type="button">Read and Complete</button>
+        <button class="choice" type="button" disabled>More modes coming soon</button>
       </div>
     </section>
     <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
-      <h2 id="lengthHeading">Race – Länge wählen</h2>
+      <h2 id="lengthHeading">Choose a race length</h2>
       <div class="choices">
         <label class="choice"><input type="radio" name="length" value="sprint" required> Sprint</label>
         <label class="choice"><input type="radio" name="length" value="long-distance"> Long-distance</label>
-        <label class="choice"><input type="radio" name="length" value="marathon"> Marathon</label>
+        <label class="choice"><input type="radio" name="length" value="marathon" disabled> Marathon</label>
       </div>
       <fieldset>
-        <legend>Schwierigkeitsgrad</legend>
+        <legend>Difficulty</legend>
         <div class="choices">
           <label class="choice"><input type="radio" name="difficulty" value="B2" required> B2</label>
           <label class="choice"><input type="radio" name="difficulty" value="C2"> C2</label>
         </div>
       </fieldset>
       <div class="choice-actions">
-        <button id="backToModes" type="button">Zurück</button>
-        <button type="submit">Spiel starten</button>
+        <button id="backToModes" type="button">Back</button>
+        <button type="submit">Start race</button>
       </div>
     </form>
   </div>
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
     <p id="roundPoints"></p>
-    <button id="beginRound" class="hidden" aria-describedby="roundPoints">Runde beginnen</button>
+    <button id="beginRound" class="hidden" aria-describedby="roundPoints">Begin round</button>
     <div id="roundContent">
       <div id="passage" class="text"></div>
-      <button id="submitBtn">Text abgeben</button>
+      <button id="submitBtn">Submit answers</button>
     </div>
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
@@ -101,17 +102,38 @@ let passage, gaps, letters, reviewTimer;
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
-// REQ-SESSION-01, REQ-HOST-01
+// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01
 $('joinBtn').onclick = () => {
+  const button = $('joinBtn');
+  const status = $('joinStatus');
+  button.disabled = true;
+  button.textContent = 'Joining…';
+  status.textContent = '';
   myName = $('name').value.trim() || 'Player';
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ type: 'join', name: myName }));
-    $('login').classList.add('hidden');
-    $('main').classList.remove('hidden');
+  const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws = connection;
+  let joined = false;
+  const timeout = setTimeout(() => connection.close(), 10000);
+  connection.onopen = () => {
+    connection.send(JSON.stringify({ type: 'join', name: myName }));
   };
-  // REQ-HOST-01
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  connection.onclose = () => {
+    clearTimeout(timeout);
+    if (joined) return;
+    button.textContent = 'Join';
+    button.disabled = false;
+    status.textContent = 'Could not join the lobby. Please try again.';
+  };
+  connection.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (!joined && (message.type === 'state' || message.type === 'passage')) {
+      joined = true;
+      clearTimeout(timeout);
+      $('login').classList.add('hidden');
+      $('main').classList.remove('hidden');
+    }
+    handle(message);
+  };
 };
 // REQ-SETUP-01
 $('raceMode').onclick = () => {
@@ -144,11 +166,11 @@ function handle(m) {
   if (m.type === 'result' && m.index === passage?.index) renderResult(m);
   if (m.type === 'complete') {
     $('exercise').classList.add('hidden');
-    $('complete').textContent = `Alle Texte abgeschlossen. Deine Punkte: ${m.score}.`;
+    $('complete').textContent = `All exercises complete. Your score is ${m.score}.`;
   }
 }
 
-// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01
+// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01, REQ-SCORE-01
 function renderState(s) {
   const body = $('board');
   body.innerHTML = '';
@@ -163,14 +185,22 @@ function renderState(s) {
   $('setup').classList.toggle('hidden', s.phase !== 'lobby');
   if (s.phase === 'finished') {
     clearInterval(reviewTimer);
-    for (const id of ['title', 'banner', 'exercise', 'complete']) {
+    for (const id of ['title', 'exercise', 'complete']) {
       $(id).classList.add('hidden');
+    }
+    const sprint = s.lengthLabel === 'Sprint';
+    banner.classList.toggle('hidden', !sprint);
+    if (sprint) {
+      const leader = s.players[0];
+      banner.textContent = leader?.score === s.target
+        ? `${leader.name} wins Sprint with ${leader.score} points!`
+        : 'Race finished.';
     }
     return;
   }
   banner.textContent = s.phase === 'lobby'
-    ? 'Warte auf Spieler … Starte, wenn alle da sind.'
-    : `Race · ${s.lengthLabel} · ${s.difficulty} – wer zuerst ${s.target} Punkte hat, gewinnt!`;
+    ? 'Waiting for players. Start when everyone is ready.'
+    : `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
 }
 
 // REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SCORE-02
@@ -184,9 +214,9 @@ function renderPassage(message) {
   $('complete').textContent = '';
   const preview = passage.total === null;
   $('progress').textContent = preview
-    ? `${passage.finalTask ? 'Finalaufgabe' : 'Runde'} · ${passage.index + 1}`
-    : `Text ${passage.index + 1} von ${passage.total}`;
-  $('roundPoints').textContent = `Maximal ${passage.maxPoints} ${passage.maxPoints === 1 ? 'Punkt' : 'Punkte'}. Jedes richtige Wort zählt einen Punkt.`;
+    ? `${passage.finalTask ? 'Final task' : 'Round'} · ${passage.index + 1}`
+    : `Exercise ${passage.index + 1} of ${passage.total}`;
+  $('roundPoints').textContent = `Up to ${passage.maxPoints} ${passage.maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
   $('roundContent').classList.toggle('hidden', preview);
   $('beginRound').classList.toggle('hidden', !preview);
   $('exercise').classList.remove('hidden');
@@ -210,7 +240,7 @@ function renderPassage(message) {
       input.maxLength = 1;
       input.autocomplete = 'off';
       input.spellcheck = false;
-      input.setAttribute('aria-label', `Wort ${gaps.length}, fehlender Buchstabe ${i + 1} von ${token.len}`);
+      input.setAttribute('aria-label', `Word ${gaps.length}, missing letter ${i + 1} of ${token.len}`);
       const position = letters.length;
       // REQ-ENTRY-01
       input.oninput = () => {
@@ -261,12 +291,12 @@ function renderResult({ results, reviewMs }) {
   if (results.every(({ correct }) => correct)) {
     const perfect = document.createElement('div');
     perfect.className = 'perfect';
-    perfect.setAttribute('aria-label', 'Alles richtig');
+    perfect.setAttribute('aria-label', 'All answers correct');
     perfect.textContent = '✓';
     review.append(perfect);
   } else {
     const heading = document.createElement('h3');
-    heading.textContent = 'Korrigierter Text';
+    heading.textContent = 'Corrected text';
     const corrected = document.createElement('p');
     corrected.className = 'text';
     let index = 0;
@@ -293,8 +323,8 @@ function renderResult({ results, reviewMs }) {
   const next = $('nextBtn');
   next.classList.remove('hidden');
   const label = passage.total === null || passage.index + 1 < passage.total
-    ? 'Nächster Text'
-    : 'Abschließen';
+    ? 'Next exercise'
+    : 'Finish';
   const unlockAt = performance.now() + reviewMs;
   const updateCountdown = () => {
     const seconds = Math.max(0, Math.ceil((unlockAt - performance.now()) / 1000));
@@ -311,6 +341,16 @@ $('nextBtn').onclick = () => {
   $('nextBtn').disabled = true;
   ws.send(JSON.stringify({ type: 'next', index: passage.index }));
 };
+
+// REQ-REVIEW-01, REQ-PASSAGE-02
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
+    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const next = $('nextBtn');
+  if (next.closest('.hidden')) return;
+  event.preventDefault();
+  if (!event.repeat && !next.disabled) next.click();
+});
 </script>
 </body>
 </html>
