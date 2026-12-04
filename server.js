@@ -170,6 +170,7 @@ function sendPassage(ws, player) {
 let phase = 'lobby'; // lobby | starting | running | finished
 let finalScores = null;
 const players = new Map();
+let nextPlayerId = 1;
 // REQ-SETUP-01, REQ-START-01
 let raceLength = null;
 let difficulty = null;
@@ -185,12 +186,10 @@ function scoreTarget() {
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
-// REQ-BOARD-01
-function broadcast(obj) { for (const ws of players.keys()) send(ws, obj); }
 
 // REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02
-function stateMsg() {
-  return {
+function broadcastState() {
+  const state = {
     type: 'state',
     phase,
     target: scoreTarget(),
@@ -198,12 +197,15 @@ function stateMsg() {
     lengthLabel: RACE_LENGTHS.get(raceLength) ?? null,
     players: finalScores ?? scoreboard()
   };
+  for (const [ws, player] of players) {
+    send(ws, { ...state, playerId: player.id });
+  }
 }
 
 // REQ-BOARD-01
 function scoreboard() {
   return [...players.values()]
-    .map((p) => ({ name: p.name, score: p.score }))
+    .map(({ id, name, score }) => ({ id, name, score }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -224,7 +226,7 @@ function startGame(length, level) {
   difficulty = level;
   phase = 'starting';
   startTimer = setTimeout(beginRace, 2000);
-  broadcast(stateMsg());
+  broadcastState();
 }
 
 // REQ-START-01, REQ-PASSAGE-01
@@ -242,7 +244,7 @@ function beginRace() {
     resetPlayer(player);
     sendPassage(ws, player);
   }
-  broadcast(stateMsg());
+  broadcastState();
 }
 
 // REQ-SCORE-01
@@ -284,15 +286,15 @@ wss.on('connection', (ws) => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
-    // REQ-SESSION-01
+    // REQ-SESSION-01, REQ-BOARD-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
       const name = String(msg.name || '').trim().slice(0, 20) || 'Player';
-      const player = { name };
+      const player = { id: nextPlayerId++, name };
       resetPlayer(player);
       players.set(ws, player);
       if (phase === 'running') sendPassage(ws, player);
-      broadcast(stateMsg());
+      broadcastState();
       return;
     }
 
@@ -334,13 +336,13 @@ wss.on('connection', (ws) => {
       player.score += correctCount;
       if (player.score >= scoreTarget()) {
         finishGame();
-        broadcast(stateMsg());
+        broadcastState();
         return;
       }
       // REQ-REVIEW-01
       player.nextAt = Date.now() + reviewMs;
       send(ws, { type: 'result', index: player.passage, results, reviewMs });
-      broadcast(stateMsg());
+      broadcastState();
     }
 
     // REQ-REVIEW-01, REQ-PASSAGE-02, REQ-SCORE-02
@@ -353,7 +355,7 @@ wss.on('connection', (ws) => {
         player.done = true;
         send(ws, { type: 'complete', score: player.score });
         finishIfComplete();
-        broadcast(stateMsg());
+        broadcastState();
       }
     }
   });
@@ -370,7 +372,7 @@ wss.on('connection', (ws) => {
       difficulty = null;
       raceTexts = null;
     } else finishIfComplete();
-    broadcast(stateMsg());
+    broadcastState();
   });
 });
 

@@ -6,10 +6,6 @@
 <title>RaceToC2</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; line-height: 1.9; }
-  table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
-  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
-  th { background: #f2f2f2; }
-  .me { font-weight: bold; background: #eef6ff; }
   .text { margin: 18px 0; padding: 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 18px; }
   .gap { display: inline-block; }
   .text input {
@@ -238,10 +234,29 @@
 
 <div id="main" class="hidden">
   <div id="banner"></div>
-  <table>
-    <thead><tr><th>#</th><th>Name</th><th>Points</th></tr></thead>
-    <tbody id="board"></tbody>
-  </table>
+  <section class="race-board" aria-labelledby="race-heading">
+    <h2 id="race-heading">Race standings</h2>
+    <div class="race-scale" aria-hidden="true">
+      <div class="race-endpoints"><span>Start</span><span>Finish</span></div>
+    </div>
+    <ul id="board" class="race-lanes" role="list"></ul>
+    <template id="race-lane-template">
+      <li class="race-lane">
+        <div class="race-driver">
+          <span class="race-rank"></span>
+          <div>
+            <span class="race-name"></span>
+            <span class="race-you" hidden>You</span>
+          </div>
+        </div>
+        <div class="race-road">
+          <div class="race-course" role="meter" aria-label="Race progress" aria-valuemin="0">
+            <span class="race-car" aria-hidden="true"><span class="race-car-body"></span></span>
+          </div>
+        </div>
+      </li>
+    </template>
+  </section>
   <div id="setup" class="hidden">
     <div id="setupOptions">
       <section id="modeStep" aria-labelledby="modeHeading">
@@ -292,7 +307,7 @@
 
 <script>
 // REQ-SESSION-01
-let ws, myName = '';
+let ws;
 // REQ-PASSAGE-02, REQ-REVIEW-01
 let passage, gaps, letters, reviewTimer;
 // REQ-UI-01
@@ -346,13 +361,13 @@ $('joinBtn').onclick = () => {
   button.disabled = true;
   showLoadingLabel(button, 'Joining');
   status.textContent = '';
-  myName = $('name').value.trim() || 'Player';
+  const name = $('name').value.trim() || 'Player';
   const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws = connection;
   let joined = false;
   const timeout = setTimeout(() => connection.close(), 10000);
   connection.onopen = () => {
-    connection.send(JSON.stringify({ type: 'join', name: myName }));
+    connection.send(JSON.stringify({ type: 'join', name }));
   };
   connection.onclose = () => {
     clearTimeout(timeout);
@@ -463,17 +478,46 @@ function handle(m) {
   }
 }
 
+// REQ-BOARD-01
+function renderRaceBoard({ phase, players, playerId, target }) {
+  const board = $('board');
+  const hasTarget = phase !== 'lobby';
+  const tileCount = target + 1;
+  board.toggleAttribute('data-tiled', hasTarget);
+  board.style.setProperty('--tile-width', `${100 / tileCount}%`);
+
+  const lanes = new Map(Array.from(board.children, (lane) => [Number(lane.dataset.playerId), lane]));
+  const myIndex = players.findIndex((player) => player.id === playerId);
+  let nextLane = board.firstElementChild;
+  players.forEach((player, index) => {
+    if (phase === 'running' && index !== 0 && (myIndex < 0 || Math.abs(index - myIndex) > 1)) return;
+
+    const lane = lanes.get(player.id) ?? $('race-lane-template').content.firstElementChild.cloneNode(true);
+    lanes.delete(player.id);
+    lane.dataset.playerId = player.id;
+    lane.dataset.paint = (player.id - 1) % 6;
+    const isMe = player.id === playerId;
+    lane.toggleAttribute('data-self', isMe);
+    lane.querySelector('.race-rank').textContent = `#${index + 1}`;
+    lane.querySelector('.race-name').textContent = player.name;
+    lane.querySelector('.race-you').hidden = !isMe;
+
+    const score = Math.min(player.score, target);
+    const course = lane.querySelector('.race-course');
+    course.setAttribute('aria-valuemax', hasTarget ? target : 1);
+    course.setAttribute('aria-valuenow', score);
+    course.setAttribute('aria-valuetext', hasTarget ? `${player.score} of ${target} points` : 'At the start');
+    course.style.setProperty('--car-position', hasTarget ? `${100 * (score + 0.5) / tileCount}%` : '0%');
+
+    if (lane !== nextLane) board.insertBefore(lane, nextLane);
+    nextLane = lane.nextElementSibling;
+  });
+  for (const lane of lanes.values()) lane.remove();
+}
+
 // REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01
 function renderState(s) {
-  const body = $('board');
-  body.innerHTML = '';
-  s.players.forEach((p, i) => {
-    const tr = document.createElement('tr');
-    if (p.name === myName) tr.className = 'me';
-    tr.innerHTML = `<td>${i + 1}</td><td></td><td>${p.score} / ${s.target}</td>`;
-    tr.children[1].textContent = p.name;
-    body.appendChild(tr);
-  });
+  renderRaceBoard(s);
   const banner = $('banner');
   if (s.phase === 'lobby') {
     $('setup').classList.remove('hidden');
