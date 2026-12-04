@@ -464,15 +464,20 @@ function handle(m) {
 function renderRaceBoard({ phase, players, playerId, target }) {
   const board = $('board');
   const hasTarget = phase !== 'lobby';
+  const showAllLanes = phase === 'lobby' || phase === 'finished';
   const tileCount = target + 1;
   board.toggleAttribute('data-tiled', hasTarget);
   board.style.setProperty('--tile-width', `${100 / tileCount}%`);
 
   const lanes = new Map(Array.from(board.children, (lane) => [Number(lane.dataset.playerId), lane]));
   const myIndex = players.findIndex((player) => player.id === playerId);
+  // Reserve one lane for the leader and shift the other three together at either end of the standings.
+  const nearbyLaneCount = 3;
+  const firstNearbyIndex = Math.max(1, Math.min(myIndex - 1, players.length - nearbyLaneCount));
   let nextLane = board.firstElementChild;
   players.forEach((player, index) => {
-    if (phase === 'running' && index !== 0 && (myIndex < 0 || Math.abs(index - myIndex) > 1)) return;
+    const isNearby = index >= firstNearbyIndex && index < firstNearbyIndex + nearbyLaneCount;
+    if (!showAllLanes && index !== 0 && !isNearby) return;
 
     const lane = lanes.get(player.id) ?? $('race-lane-template').content.firstElementChild.cloneNode(true);
     lanes.delete(player.id);
