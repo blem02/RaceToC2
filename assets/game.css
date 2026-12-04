@@ -1,6 +1,6 @@
 :root {
   --cream: #fff4dd;
-  --paper: #fffaef;
+  --paper: #fdfcfb;
   --plum: #28132f;
   --lime: #e2fb55;
   --pink: #ff74bd;
@@ -12,8 +12,10 @@
 
 html {
   min-height: 100%;
-  border-top: 6px solid var(--plum);
-  background: var(--cream);
+  background:
+    radial-gradient(ellipse at 0% 40%, #fff0f8, transparent 56%),
+    radial-gradient(ellipse at 100% 90%, #f5f0ff, transparent 56%),
+    #fffefa;
   color: var(--plum);
 }
 
@@ -23,16 +25,42 @@ body {
   line-height: 1.55;
 }
 
-#title {
+.game-header:not(.hidden) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(0.75rem, 4vw, 2rem);
   margin: 0 0 1.5rem;
-  padding: clamp(1.5rem, 5vw, 3.5rem);
-  padding-right: clamp(8rem, 25vw, 15rem);
-  border-radius: 1rem;
-  background: var(--plum) url("reading-spiral.png") right 1rem center / auto 90% no-repeat;
-  box-shadow: 5px 5px var(--pink);
-  color: var(--cream);
-  font: 900 clamp(1.65rem, 4vw, 3.5rem)/1.08 system-ui, sans-serif;
-  letter-spacing: -0.06em;
+  padding: clamp(1rem, 3.5vw, 2.25rem);
+  border: 1px solid #e8cadd;
+  border-radius: clamp(1.25rem, 3vw, 2rem);
+  background: linear-gradient(112deg, #fffdfa 20%, #fff5f9 68%, #f8edff);
+  box-shadow: 0 10px 28px #76426417;
+}
+
+.game-header h1 {
+  margin: 0;
+  font: 850 clamp(2.15rem, 6vw, 4.5rem)/0.98 system-ui, sans-serif;
+  letter-spacing: -0.07em;
+}
+
+.game-header p {
+  margin: 0.55rem 0 0;
+  color: #723b58;
+  font-size: clamp(0.9375rem, 2.2vw, 1.3rem);
+  font-weight: 650;
+}
+
+.game-header img {
+  display: block;
+  box-sizing: border-box;
+  width: clamp(4.5rem, 15vw, 9.5rem);
+  height: auto;
+  padding: clamp(0.35rem, 1.3vw, 0.9rem);
+  border: 1px solid #fff;
+  border-radius: 44% 56% 53% 47% / 56% 48% 52% 44%;
+  background: radial-gradient(circle at 54% 37%, #fff5b9, #ffecf6 76%);
+  box-shadow: 0 6px 20px #9c3d6c1a;
 }
 
 #login,
@@ -96,10 +124,3 @@ table { background: var(--paper); }
 th, td { border-color: var(--plum); }
 th { background: var(--plum); color: var(--cream); }
 .me { background: var(--lavender); }
-
-@media (max-width: 32rem) {
-  #title {
-    padding-right: 1.5rem;
-    background-image: none;
-  }
-}

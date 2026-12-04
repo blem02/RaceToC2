@@ -155,10 +155,12 @@
     .choice:disabled, .choice:has(input:disabled) { color: GrayText; }
   }
   #joinView { position: relative; }
-  #login.join-exit {
+  #joinPanels.join-exit {
     position: absolute;
     inset: 0 0 auto;
     z-index: 1;
+  }
+  .join-exit > :is(#title, #login) {
     mask-image: linear-gradient(to left, transparent 47%, black 53%);
     mask-size: 220% 100%;
     mask-repeat: no-repeat;
@@ -217,13 +219,21 @@
 <link rel="stylesheet" href="/assets/game.css">
 </head>
 <body>
-<h1 id="title">RaceToC2 – Read and Complete</h1>
-
 <div id="joinView">
+<div id="joinPanels">
+<header id="title" class="game-header">
+  <div>
+    <h1>RaceToC2</h1>
+    <p>Read and Complete</p>
+  </div>
+  <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
+</header>
+
 <div id="login">
   <input id="name" placeholder="Your name" aria-label="Your name" maxlength="20">
   <button id="joinBtn" class="glass-button" type="button" aria-live="polite">Join</button>
   <span id="joinStatus" role="status"></span>
+</div>
 </div>
 
 <div id="main" class="hidden">
@@ -300,23 +310,31 @@ function showLoadingLabel(element, label) {
 
 // REQ-JOIN-01
 function revealGame() {
+  const panels = $('joinPanels');
   const login = $('login');
   if (matchMedia('(prefers-reduced-motion: no-preference)').matches && typeof login.animate === 'function') {
-    login.inert = true;
-    login.classList.add('join-exit');
-    const sweep = login.animate([
-      { offset: 0, transform: 'none', maskPosition: '0% 0', opacity: 1, easing: 'ease-out' },
-      { offset: 0.14, transform: 'translateX(2px) rotate(0.25deg)', easing: 'ease-in-out' },
-      { offset: 0.28, transform: 'translateX(-2px) rotate(-0.25deg)', easing: 'ease-in-out' },
-      { offset: 0.4, transform: 'none', maskPosition: '0% 0', opacity: 1, easing: 'ease-in-out' },
-      { offset: 1, transform: 'none', maskPosition: '100% 0', opacity: 0 },
-    ], { duration: 900, fill: 'forwards' });
+    panels.inert = true;
+    panels.classList.add('join-exit');
+    const sweepFrames = [
+      { offset: 0, maskPosition: '0% 0', opacity: 1 },
+      { offset: 0.4, maskPosition: '0% 0', opacity: 1, easing: 'ease-in-out' },
+      { offset: 1, maskPosition: '100% 0', opacity: 0 },
+    ];
+    const sweepTiming = { duration: 900, fill: 'forwards' };
+    $('title').animate(sweepFrames, sweepTiming);
+    const sweep = login.animate(sweepFrames, sweepTiming);
+    login.animate([
+      { transform: 'translateX(0)', easing: 'ease-out' },
+      { transform: 'translateX(2px)', easing: 'ease-in-out' },
+      { transform: 'translateX(-2px)', easing: 'ease-in-out' },
+      { transform: 'translateX(0)' },
+    ], sweepTiming.duration * 0.4);
     sweep.onfinish = () => {
-      login.classList.add('hidden');
-      login.classList.remove('join-exit');
+      panels.classList.add('hidden');
+      panels.classList.remove('join-exit');
     };
   } else {
-    login.classList.add('hidden');
+    panels.classList.add('hidden');
   }
   $('main').classList.remove('hidden');
 }
@@ -473,7 +491,7 @@ function renderState(s) {
   }
   if (s.phase === 'finished') {
     clearInterval(reviewTimer);
-    for (const id of ['title', 'exercise', 'complete']) {
+    for (const id of ['exercise', 'complete']) {
       $(id).classList.add('hidden');
     }
     const sprint = s.lengthLabel === 'Sprint';
