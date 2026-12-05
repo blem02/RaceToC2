@@ -19,66 +19,6 @@
   mark { color: #8c1818; border-radius: 3px; }
   .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
-  :root {
-    --glass-tint: #e3f1ffb3;
-    --glass-ink: #172f50;
-    --glass-sheen: radial-gradient(ellipse at 30% 0%, #ffffffe6, transparent 70%),
-                   linear-gradient(180deg, #ffffff66, transparent 56%, #ffffff5c);
-  }
-  .choices {
-    --segments: 2;
-    --track-inset: 5px;
-    --track-edge: #b9c9de;
-    --track-fill: linear-gradient(115deg, #eef5fb, #dce8f7 50%, #edeffa);
-    --marker-position: 0%;
-    --marker-opacity: 0;
-    display: grid;
-    grid-template-columns: repeat(var(--segments), minmax(0, 1fr));
-    position: relative;
-    isolation: isolate;
-    padding: var(--track-inset);
-    border: 1px solid var(--track-edge);
-    border-radius: 999px;
-    background: var(--track-fill);
-    box-shadow: inset 0 2px 6px #27334e14;
-  }
-  #lengthChoices { --segments: 3; }
-  .choices:where(:has(> .choice-suggested)) { --marker-opacity: 0.58; }
-  .choices:where(:has(> [aria-expanded="true"], input:checked)) { --marker-opacity: 1; }
-  .choices:where(:has(> :nth-child(2) > input:checked),
-    :not(:has(input:checked)):has(> .choice-suggested:nth-child(2))) {
-    --marker-position: 100%;
-  }
-  .choices:where(:has(> :enabled:focus-visible, > .choice > input:enabled:focus-visible)) {
-    --marker-position: 0%;
-    --marker-opacity: 1;
-  }
-  .choices:where(:has(> :nth-child(2):enabled:focus-visible, > :nth-child(2) > input:enabled:focus-visible)) {
-    --marker-position: 100%;
-  }
-  @media (hover: hover) {
-    .choices:where(:has(> :enabled:hover, > .choice:hover > input:enabled)) {
-      --marker-position: 0%;
-      --marker-opacity: 1;
-    }
-    .choices:where(:has(> :nth-child(2):enabled:hover, > :nth-child(2):hover > input:enabled)) {
-      --marker-position: 100%;
-    }
-  }
-  .choices::before {
-    content: "";
-    position: absolute;
-    inset: var(--track-inset) auto var(--track-inset) var(--track-inset);
-    box-sizing: border-box;
-    width: calc((100% - 2 * var(--track-inset)) / var(--segments));
-    transform: translateX(var(--marker-position));
-    opacity: var(--marker-opacity);
-    pointer-events: none;
-    border: 1px solid #ffffffd9;
-    border-radius: 999px;
-    background: var(--glass-sheen), var(--glass-tint);
-    box-shadow: inset 0 1px 2px #fffc, inset 0 -3px 6px #fff8, 0 2px 7px #27334e3d;
-  }
   .loading-dots { display: inline-block; }
   #joinBtn { min-width: 7.5rem; }
   #startRace {
@@ -91,47 +31,6 @@
   }
   #startRace[hidden] { display: none; }
   .setup-exit { box-sizing: border-box; overflow: hidden; }
-  .choice {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    min-height: 4.25rem;
-    box-sizing: border-box;
-    padding: 8px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--glass-ink);
-    font: 650 clamp(0.875rem, 3vw, 1.15rem)/1.2 system-ui, sans-serif;
-    text-align: center;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  .choice input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    opacity: 0;
-  }
-  .choice:focus-visible, .choice:has(input:focus-visible) {
-    outline: 2px solid var(--glass-ink);
-    outline-offset: -3px;
-  }
-  .choice:is([aria-expanded="true"], :has(input:checked)) { font-weight: 750; }
-  .choice:disabled, .choice:has(input:disabled) {
-    color: #5b5562;
-    cursor: default;
-  }
-  @media (max-width: 24rem) {
-    #lengthChoices .choice { padding-inline: 2px; font-size: 0.8125rem; }
-  }
-  @media (forced-colors: active) {
-    .choices::before { border: 2px solid Highlight; }
-    .choice:is([aria-expanded="true"], :has(input:checked)) { text-decoration: underline; }
-    .choice:disabled, .choice:has(input:disabled) { color: GrayText; }
-  }
   #joinView { position: relative; }
   #joinPanels.join-exit {
     position: absolute;
@@ -152,9 +51,6 @@
       66.6667%, to { clip-path: inset(0); }
     }
     #startRace { animation: start-race-appear 220ms ease-out; }
-    .choices::before {
-      transition: transform 640ms cubic-bezier(0.32, 0.12, 0.42, 1), opacity 320ms ease-in-out;
-    }
     @keyframes start-race-appear {
       from { opacity: 0; scale: 0.94; }
       to { opacity: 1; scale: 1; }
@@ -454,6 +350,17 @@ function collapseSetup(panel) {
 // REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01
 function handle(m) {
   if (m.type === 'state') renderState(m);
+  if (m.type === 'start-error') {
+    const options = $('setupOptions');
+    options.getAnimations?.().forEach((animation) => animation.cancel());
+    options.classList.remove('setup-exit', 'hidden');
+    options.inert = false;
+    const start = $('startRace');
+    start.disabled = false;
+    start.textContent = 'Start race';
+    $('banner').textContent = 'Could not load exercises. Choose another option or try again.';
+    start.focus({ preventScroll: true });
+  }
   if (m.type === 'passage') {
     $('setup').classList.add('hidden');
     renderPassage(m);

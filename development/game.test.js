@@ -4,6 +4,7 @@ const { on, once } = require('node:events');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const WebSocket = require('ws');
 
 // REQ-PASSAGE-01, REQ-SCORE-01
@@ -22,7 +23,7 @@ const b2SprintAnswers = {
 
 // REQ-HOST-01, REQ-UI-PREVIEW-01
 async function startServer(t) {
-  const server = spawn(process.execPath, ['server.js'], {
+  const server = spawn(process.execPath, ['game/server.js'], {
     cwd: path.join(__dirname, '..'),
     env: { ...process.env, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit']
@@ -50,7 +51,7 @@ async function startServer(t) {
 // REQ-HOST-01, REQ-SESSION-01
 async function connectPlayer(t, address) {
   const socket = new WebSocket(address.replace(/^http:/, 'ws:'));
-  const messages = on(socket, 'message', { signal: AbortSignal.timeout(10000) });
+  const messages = on(socket, 'message', { signal: AbortSignal.timeout(15000) });
   t.after(async () => {
     socket.terminate();
     await messages.return();
@@ -161,4 +162,48 @@ test('two players share a Sprint and duplicate submissions score once', { timeou
     }
   }
   assert.equal(prefixes.size, 5);
+});
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02, REQ-REVIEW-01
+test('Long-distance uses every point bank and keeps passages fresh across score bands', { timeout: 15000 }, async (t) => {
+  const player = await connectPlayer(t, await startServer(t));
+  player.send({ type: 'join', name: 'Racer' });
+  await player.receive('state');
+  player.send({ type: 'start', mode: 'race', length: 'long-distance', difficulty: 'C2' });
+  assert.equal((await player.receive('state')).phase, 'starting');
+
+  const seen = new Set();
+  const pointValues = [5, 5, 4, 3, 2, 1, 1];
+  for (const [index, points] of pointValues.entries()) {
+    const round = await player.receive('passage');
+    if (index === 0) assert.equal((await player.receive('state')).phase, 'running');
+    assert.equal(round.index, index);
+    assert.equal(round.total, null);
+    assert.equal(round.maxPoints, points);
+    assert.equal(round.finalTask, points === 1);
+
+    const bank = require(`../tasks/c2/${points}-point.json`)['long-distance'];
+    const visible = round.tokens.map(({ word, prefix, after }) => word ?? prefix + '|' + after).join(' ');
+    const source = bank.find((text) => text.replace(/\|[a-z]+/gi, '|') === visible);
+    assert.ok(source, `Expected a task from the C2 ${points}-point bank`);
+    const text = source.replaceAll('|', '');
+    assert.ok(!seen.has(text), 'Expected each round to use a fresh passage');
+    seen.add(text);
+
+    const answers = [...source.matchAll(/\|([a-z]+)/gi)].map(([, answer]) => answer);
+    assert.equal(answers.length, points);
+    // Drop one point to reach the four-point score band on the third round.
+    if (index === 0) answers[0] = '';
+    player.send({ type: 'submit', index, answers });
+    if (index === pointValues.length - 1) {
+      const state = await player.receive('state');
+      assert.equal(state.phase, 'finished');
+      assert.equal(state.players[0].score, 20);
+    } else {
+      const result = await player.receive('result');
+      await player.receive('state');
+      if (result.reviewMs) await delay(result.reviewMs);
+      player.send({ type: 'next', index });
+    }
+  }
 });

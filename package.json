@@ -2,9 +2,10 @@
   "name": "det-race",
   "version": "0.1.0",
   "description": "Multiplayer race based on DET Read and Complete exercises",
-  "main": "server.js",
+  "main": "game/server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node game/server.js",
+    "preview": "node development/preview/server.js",
     "test": "node --test"
   },
   "dependencies": {
