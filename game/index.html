@@ -112,7 +112,7 @@
 </header>
 
 <div id="login">
-  <input id="name" placeholder="Your name" aria-label="Your name" maxlength="20">
+  <input id="name" placeholder="Your name (optional)" aria-label="Your name (optional)" maxlength="20">
   <button id="joinBtn" type="button" aria-live="polite">Join</button>
   <span id="joinStatus" role="status"></span>
 </div>
@@ -244,7 +244,7 @@ $('joinBtn').onclick = () => {
   button.disabled = true;
   showLoadingLabel(button, 'Joining');
   status.textContent = '';
-  const name = $('name').value.trim() || 'Player';
+  const name = $('name').value.trim();
   const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws = connection;
   let joined = false;

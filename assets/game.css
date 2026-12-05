@@ -127,6 +127,11 @@ button:where(:not(.choice)) {
 
 button:where(:not(.choice)):hover:enabled { background: var(--pink); }
 
+#submitBtn:active:enabled {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px var(--plum);
+}
+
 button:where(:not(.choice)):disabled {
   border-color: #897a89;
   background: #e9e1d7;

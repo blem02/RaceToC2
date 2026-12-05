@@ -11,6 +11,19 @@ const gameAssets = new Map([
   ['/assets/game.css', 'text/css; charset=utf-8'],
   ['/assets/reading-spiral.png', 'image/png'],
 ]);
+// REQ-SESSION-01
+const ANIMAL_NAMES = [
+  'Lazy Sloth',
+  'Busy Bee',
+  'Curious Otter',
+  'Sneaky Fox',
+  'Sleepy Koala',
+  'Speedy Hare',
+  'Cheerful Penguin',
+  'Grumpy Badger',
+  'Brave Squirrel',
+  'Dapper Duck'
+];
 // REQ-SCORE-01
 const SPRINT_TARGET = 5;
 const MARATHON_TARGET = 15;
@@ -260,7 +273,8 @@ wss.on('connection', (ws) => {
     // REQ-SESSION-01, REQ-BOARD-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
-      const name = String(msg.name || '').trim().slice(0, 20) || 'Player';
+      const name = String(msg.name || '').trim().slice(0, 20)
+        || ANIMAL_NAMES[Math.floor(Math.random() * ANIMAL_NAMES.length)];
       const player = { id: nextPlayerId++, name };
       resetPlayer(player);
       players.set(ws, player);

@@ -91,6 +91,19 @@ test('serves the playable game, stylesheet, and illustration', { timeout: 10000 
   }
 });
 
+// REQ-SESSION-01
+test('assigns an animal name when a player joins without a name', { timeout: 10000 }, async (t) => {
+  const address = await startServer(t);
+  for (const name of [undefined, '', '   ']) {
+    const player = await connectPlayer(t, address);
+    player.send({ type: 'join', name });
+    const state = await player.receive('state');
+    const joined = state.players.find(({ id }) => id === state.playerId);
+    assert.match(joined.name, /^[a-z]+ [a-z]+$/);
+    assert.ok(joined.name.length <= 20);
+  }
+});
+
 // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01,
 // REQ-PASSAGE-02, REQ-SCORE-01, REQ-REVIEW-01, REQ-BOARD-01
 test('two players share a Sprint and duplicate submissions score once', { timeout: 15000 }, async (t) => {
