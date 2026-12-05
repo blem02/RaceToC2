@@ -3,7 +3,8 @@
   --plum: #28132f;
   --blush: #ffffff;
   --rose-ink: #723b58;
-  --lime: #e2fb55;
+  --accent-fill: linear-gradient(115deg, #f3c5d1, #cebdf1);
+  --accent-hover-overlay: linear-gradient(#fff5, #fff5);
   --pink: #ff74bd;
 }
 
@@ -23,6 +24,7 @@ body {
 .game-header,
 #login,
 #setup,
+#raceBriefing,
 #exercise,
 .race-board {
   padding: clamp(1rem, 3.5vw, 2.25rem);
@@ -119,13 +121,13 @@ button:where(:not(.choice)) {
   min-height: 2.75rem;
   border: 2px solid var(--plum);
   border-radius: 0.5rem;
-  background: var(--lime);
+  background: var(--accent-fill);
   box-shadow: 3px 3px var(--plum);
   color: var(--plum);
   font-weight: 750;
 }
 
-button:where(:not(.choice)):hover:enabled { background: var(--pink); }
+button:where(:not(.choice, #startRace, #submitBtn)):hover:enabled { background: var(--pink); }
 
 #submitBtn:active:enabled {
   transform: translate(2px, 2px);
@@ -145,6 +147,59 @@ button:where(:not(.choice)):focus-visible,
   outline: 3px dashed var(--plum);
   outline-offset: 4px;
 }
+
+#endRace:not([hidden]) {
+  display: block;
+  position: sticky;
+  top: 0.75rem;
+  z-index: 1;
+  min-height: 2rem;
+  margin: 0 0 0.5rem auto;
+  padding: 0.25rem 0.625rem;
+  background: #fffdfa;
+  box-shadow: 2px 2px var(--plum);
+  font-size: 0.875rem;
+}
+
+#endRace:not([hidden]):hover:enabled { background: var(--pink); }
+
+#endRaceDialog {
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 2px solid var(--plum);
+  border-radius: 1rem;
+  background: var(--blush);
+  box-shadow: 4px 4px var(--plum);
+  color: var(--plum);
+}
+
+#endRaceDialog::backdrop { background: rgb(40 19 47 / 35%); }
+#endRaceDialog h2 { margin: 0; }
+#endRaceDialog p { margin: 0.375rem 0 1rem; }
+
+#endRaceConfirmation {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rose-ink);
+  border-radius: 0.5rem;
+  background: #fffdfa;
+  color: inherit;
+  font: inherit;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+#cancelEndRace { background: #fffdfa; }
 
 .choices {
   --segments: 2;
@@ -181,7 +236,7 @@ button:where(:not(.choice)):focus-visible,
   pointer-events: none;
   border: 2px solid var(--plum);
   border-radius: 0.5rem;
-  background: linear-gradient(115deg, #f3c5d1, #cebdf1);
+  background: var(--accent-fill);
   box-shadow: 3px 3px var(--plum);
 }
 
@@ -217,7 +272,7 @@ button:where(:not(.choice)):focus-visible,
 }
 
 .choice:is([aria-expanded="true"], :has(input:checked)) {
-  --choice-hover-fill: #fff5;
+  --choice-hover-fill: var(--accent-hover-overlay);
   font-weight: 750;
 }
 
@@ -231,6 +286,10 @@ button:where(:not(.choice)):focus-visible,
   .choice:is(button:enabled, :has(input:enabled)):hover {
     background: var(--choice-hover-fill, linear-gradient(115deg, #f3c5d173, #cebdf173)) padding-box;
   }
+
+  :is(#startRace, #submitBtn):hover:enabled {
+    background: var(--accent-hover-overlay) padding-box, var(--accent-fill);
+  }
 }
 
 @media (max-width: 24rem) {
@@ -242,6 +301,15 @@ button:where(:not(.choice)):focus-visible,
   .choice:is([aria-expanded="true"], :has(input:checked)) { text-decoration: underline; }
   .choice:disabled, .choice:has(input:disabled) { color: GrayText; }
 }
+
+#raceBriefing {
+  margin-bottom: 1rem;
+  padding: clamp(0.75rem, 3vw, 1.25rem);
+}
+
+#raceBriefing h2 { margin: 0; font-size: 1.25rem; }
+#raceBriefing p { margin: 0.375rem 0 0; }
+#raceCountdown { font-weight: 750; font-variant-numeric: tabular-nums; }
 
 .race-board {
   --driver-width: clamp(6.5rem, 27vw, 12.5rem);
@@ -303,7 +371,7 @@ button:where(:not(.choice)):focus-visible,
 }
 
 .race-you { color: #594264; font-size: 0.6875rem; }
-.race-lane[data-self] .race-rank { border-color: var(--plum); background: var(--lime); }
+.race-lane[data-self] .race-rank { border-color: var(--plum); background: var(--accent-fill); }
 
 .race-road {
   padding: 0.25rem var(--road-inset);

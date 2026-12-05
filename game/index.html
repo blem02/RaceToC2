@@ -119,7 +119,13 @@
 </div>
 
 <div id="main" class="hidden">
-  <div id="banner"></div>
+  <button id="endRace" type="button" aria-haspopup="dialog" hidden>End race</button>
+  <div id="banner" tabindex="-1"></div>
+  <section id="raceBriefing" class="hidden" aria-labelledby="raceBriefingTitle">
+    <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules"></h2>
+    <p id="raceBriefingRules"></p>
+    <p id="raceCountdown" role="timer"></p>
+  </section>
   <section class="race-board" aria-labelledby="race-heading">
     <h2 id="race-heading">Race standings</h2>
     <div class="race-scale" aria-hidden="true">
@@ -144,7 +150,7 @@
     </template>
   </section>
   <div id="setup" class="hidden">
-    <div id="setupOptions">
+    <div>
       <section id="modeStep" aria-labelledby="modeHeading">
         <h2 id="modeHeading">Choose a game mode</h2>
         <div class="choices">
@@ -184,7 +190,18 @@
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
   </section>
-  <p id="complete" aria-live="polite"></p>
+  <dialog id="endRaceDialog" aria-labelledby="endRaceHeading" aria-describedby="endRaceDescription">
+    <form id="endRaceForm">
+      <h2 id="endRaceHeading">End the race?</h2>
+      <p id="endRaceDescription">Everyone will return to the lobby and the scores will be cleared.</p>
+      <label for="endRaceConfirmation">Type <strong>end race</strong> to confirm.</label>
+      <input id="endRaceConfirmation" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+      <div class="dialog-actions">
+        <button id="cancelEndRace" type="button">Cancel</button>
+        <button id="confirmEndRace" type="submit" disabled>End race</button>
+      </div>
+    </form>
+  </dialog>
 </div>
 </div>
 
@@ -193,6 +210,10 @@
 let ws;
 // REQ-PASSAGE-02, REQ-REVIEW-01
 let passage, gaps, letters, reviewTimer;
+// REQ-START-01
+let countdownTimer;
+// REQ-RACE-END-01
+let activeRaceId = null;
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
@@ -237,7 +258,7 @@ function revealGame() {
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01
+// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01
 $('joinBtn').onclick = () => {
   const button = $('joinBtn');
   const status = $('joinStatus');
@@ -255,9 +276,14 @@ $('joinBtn').onclick = () => {
   connection.onclose = () => {
     clearTimeout(timeout);
     if (joined) {
+      $('endRace').hidden = true;
+      const dialog = $('endRaceDialog');
+      if (dialog.open) dialog.close();
       const start = $('startRace');
-      if (start.disabled && !passage) {
+      if (activeRaceId !== null || start.disabled) {
+        hideRaceBriefing();
         start.textContent = 'Start race';
+        $('banner').classList.remove('hidden');
         $('banner').textContent = 'Connection lost. Reload to rejoin.';
       }
       return;
@@ -276,13 +302,46 @@ $('joinBtn').onclick = () => {
     handle(message);
   };
 };
-// REQ-SETUP-01
-$('raceMode').onclick = () => {
-  const form = $('lengthStep');
-  if (!form.classList.contains('hidden')) return;
-  form.reset();
+
+// REQ-RACE-END-01, REQ-LOBBY-HOST-01
+$('endRace').onclick = () => {
+  if ($('endRace').hidden) return;
+  $('endRaceConfirmation').value = '';
+  $('confirmEndRace').disabled = true;
+  $('endRaceDialog').showModal();
+};
+
+// REQ-RACE-END-01
+$('cancelEndRace').onclick = () => $('endRaceDialog').close();
+
+// REQ-RACE-END-01
+$('endRaceConfirmation').oninput = (event) => {
+  $('confirmEndRace').disabled = event.currentTarget.value !== 'end race';
+};
+
+// REQ-RACE-END-01, REQ-LOBBY-HOST-01
+$('endRaceForm').onsubmit = (event) => {
+  event.preventDefault();
+  const end = $('endRace');
+  const confirmation = $('endRaceConfirmation').value;
+  if (end.hidden || end.disabled || confirmation !== 'end race' || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: 'end-race', raceId: activeRaceId, confirmation }));
+  end.disabled = true;
+  $('endRaceDialog').close();
+};
+
+// REQ-SETUP-01, REQ-RACE-END-01
+function resetRaceChoices() {
+  $('lengthStep').reset();
   $('startRace').hidden = true;
   $('difficultyStep').classList.add('hidden');
+}
+
+// REQ-SETUP-01, REQ-LOBBY-HOST-01
+$('raceMode').onclick = () => {
+  const form = $('lengthStep');
+  if ($('setup').classList.contains('hidden') || !form.classList.contains('hidden')) return;
+  resetRaceChoices();
   $('raceMode').setAttribute('aria-expanded', 'true');
   form.classList.remove('hidden');
   $('lengthHeading').focus({ preventScroll: true });
@@ -301,11 +360,11 @@ $('difficultyStep').onchange = (event) => {
     || !form.matches(':valid');
 };
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01
+// REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
   const start = $('startRace');
-  if (start.hidden || start.disabled) return;
+  if ($('setup').classList.contains('hidden') || start.hidden || start.disabled) return;
   if (ws.readyState !== WebSocket.OPEN) {
     $('banner').textContent = 'Connection lost. Reload to rejoin.';
     return;
@@ -323,7 +382,7 @@ function showStartingRace() {
   if (button.disabled) return;
   showLoadingLabel(button, 'Starting race');
   button.disabled = true;
-  collapseSetup(button.offsetParent ? $('setupOptions') : $('setup'));
+  collapseSetup($('setup'));
 }
 
 // REQ-START-01
@@ -347,29 +406,85 @@ function collapseSetup(panel) {
   };
 }
 
+// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02
+function showRaceBriefing({ lengthLabel, difficulty, target, startsInMs }) {
+  const deadline = performance.now() + startsInMs;
+  const briefing = $('raceBriefing');
+  const timer = $('raceCountdown');
+  if (briefing.classList.contains('hidden')) {
+    const title = $('raceBriefingTitle');
+    title.textContent = `Read and Complete · ${lengthLabel} · ${difficulty}`;
+    const format = lengthLabel === 'Sprint'
+      ? 'Each sentence has one gap.'
+      : 'Passages have fewer gaps as your score rises.';
+    $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+    $('banner').classList.add('hidden');
+    briefing.classList.remove('hidden');
+    title.focus();
+  }
+
+  const updateCountdown = () => {
+    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    const label = seconds ? `Starts in ${seconds} s` : 'Starting race…';
+    if (timer.textContent !== label) timer.textContent = label;
+    if (seconds === 0) clearInterval(countdownTimer);
+  };
+  clearInterval(countdownTimer);
+  countdownTimer = setInterval(updateCountdown, 100);
+  updateCountdown();
+}
+
+// REQ-START-01
+function hideRaceBriefing() {
+  clearInterval(countdownTimer);
+  $('raceBriefing').classList.add('hidden');
+}
+
+// REQ-START-01, REQ-RACE-END-01
+function restoreStartControls() {
+  const setup = $('setup');
+  for (const animation of setup.getAnimations?.() ?? []) {
+    animation.onfinish = null;
+    animation.cancel();
+  }
+  setup.classList.remove('setup-exit');
+  setup.inert = false;
+  const start = $('startRace');
+  start.disabled = false;
+  start.textContent = 'Start race';
+}
+
+// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01
+function resetRaceView() {
+  hideRaceBriefing();
+  clearInterval(reviewTimer);
+  passage = gaps = letters = undefined;
+  $('exercise').classList.add('hidden');
+  $('passage').replaceChildren();
+  $('review').replaceChildren();
+  restoreStartControls();
+  resetRaceChoices();
+  $('lengthStep').classList.add('hidden');
+  $('raceMode').setAttribute('aria-expanded', 'false');
+  $('banner').classList.remove('hidden');
+  $('endRace').disabled = false;
+}
+
 // REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01
 function handle(m) {
   if (m.type === 'state') renderState(m);
   if (m.type === 'start-error') {
-    const options = $('setupOptions');
-    options.getAnimations?.().forEach((animation) => animation.cancel());
-    options.classList.remove('setup-exit', 'hidden');
-    options.inert = false;
-    const start = $('startRace');
-    start.disabled = false;
-    start.textContent = 'Start race';
+    restoreStartControls();
+    $('setup').classList.remove('hidden');
     $('banner').textContent = 'Could not load exercises. Choose another option or try again.';
-    start.focus({ preventScroll: true });
+    $('startRace').focus({ preventScroll: true });
   }
   if (m.type === 'passage') {
+    hideRaceBriefing();
     $('setup').classList.add('hidden');
     renderPassage(m);
   }
   if (m.type === 'result' && m.index === passage?.index) renderResult(m);
-  if (m.type === 'complete') {
-    $('exercise').classList.add('hidden');
-    $('complete').textContent = `All exercises complete. Your score is ${m.score}.`;
-  }
 }
 
 // REQ-BOARD-01
@@ -377,7 +492,7 @@ function renderRaceBoard({ phase, players, playerId, target }) {
   const board = $('board');
   const hasTarget = phase !== 'lobby';
   const showAllLanes = phase === 'lobby' || phase === 'finished';
-  const tileCount = target + 1;
+  const tileCount = hasTarget ? target + 1 : 1;
   board.toggleAttribute('data-tiled', hasTarget);
   board.style.setProperty('--tile-width', `${100 / tileCount}%`);
 
@@ -401,7 +516,7 @@ function renderRaceBoard({ phase, players, playerId, target }) {
     lane.querySelector('.race-name').textContent = player.name;
     lane.querySelector('.race-you').hidden = !isMe;
 
-    const score = Math.min(player.score, target);
+    const score = hasTarget ? Math.min(player.score, target) : 0;
     const course = lane.querySelector('.race-course');
     course.setAttribute('aria-valuemax', hasTarget ? target : 1);
     course.setAttribute('aria-valuenow', score);
@@ -414,37 +529,43 @@ function renderRaceBoard({ phase, players, playerId, target }) {
   for (const lane of lanes.values()) lane.remove();
 }
 
-// REQ-BOARD-01, REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01
+// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01
 function renderState(s) {
+  const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
+  activeRaceId = s.raceId ?? null;
+  const isHost = s.playerId === s.hostId;
+  const canEnd = isHost && activeRaceId !== null;
+  $('endRace').hidden = !canEnd;
+  const endDialog = $('endRaceDialog');
+  if (!canEnd && endDialog.open) endDialog.close();
   renderRaceBoard(s);
   const banner = $('banner');
+  const setup = $('setup');
   if (s.phase === 'lobby') {
-    $('setup').classList.remove('hidden');
-    banner.textContent = 'Waiting for players. Start when everyone is ready.';
+    if (returningToLobby) resetRaceView();
+    setup.classList.toggle('hidden', !isHost);
+    if (isHost) {
+      banner.textContent = "You're the host. Start when everyone is ready.";
+    } else {
+      const hostName = s.players.find(({ id }) => id === s.hostId)?.name ?? 'the host';
+      banner.textContent = `Waiting for ${hostName} to start the race.`;
+    }
+    if (returningToLobby) (isHost ? $('raceMode') : banner).focus();
     return;
   }
   if (s.phase === 'starting') {
-    showStartingRace();
-    if (!$('startRace').offsetParent) {
-      showLoadingLabel(banner, 'Starting race');
-      return;
-    }
-  } else {
-    $('setup').classList.add('hidden');
+    if (!setup.classList.contains('hidden')) showStartingRace();
+    showRaceBriefing(s);
+    return;
   }
+  setup.classList.add('hidden');
+  hideRaceBriefing();
+  banner.classList.remove('hidden');
   if (s.phase === 'finished') {
     clearInterval(reviewTimer);
-    for (const id of ['exercise', 'complete']) {
-      $(id).classList.add('hidden');
-    }
-    const sprint = s.lengthLabel === 'Sprint';
-    banner.classList.toggle('hidden', !sprint);
-    if (sprint) {
-      const leader = s.players[0];
-      banner.textContent = leader?.score === s.target
-        ? `${leader.name} wins Sprint with ${leader.score} points!`
-        : 'Race finished.';
-    }
+    $('exercise').classList.add('hidden');
+    const winner = s.players[0];
+    banner.textContent = `${winner.name} wins ${s.lengthLabel} with ${winner.score} points!`;
     return;
   }
   banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
@@ -458,10 +579,7 @@ function renderPassage(message) {
   letters = [];
   $('passage').replaceChildren();
   $('review').replaceChildren();
-  $('complete').textContent = '';
-  $('progress').textContent = passage.total === null
-    ? `${passage.finalTask ? 'Final task' : 'Round'} · ${passage.index + 1}`
-    : `Exercise ${passage.index + 1} of ${passage.total}`;
+  $('progress').textContent = `Round ${passage.index + 1}`;
   $('roundPoints').textContent = `Up to ${passage.maxPoints} ${passage.maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
   $('exercise').classList.remove('hidden');
   $('submitBtn').classList.remove('hidden');
@@ -483,12 +601,13 @@ function renderPassage(message) {
       const input = document.createElement('input');
       input.maxLength = 1;
       input.autocomplete = 'off';
+      input.setAttribute('autocapitalize', 'off');
       input.spellcheck = false;
       input.setAttribute('aria-label', `Word ${gaps.length}, missing letter ${i + 1} of ${token.len}`);
       const position = letters.length;
       // REQ-ENTRY-01
       input.oninput = () => {
-        input.value = input.value.replace(/[^a-z]/gi, '');
+        input.value = input.value.replace(/[^a-z]/gi, '').toLowerCase();
         if (input.value) (letters[position + 1] || $('submitBtn')).focus();
       };
       input.onfocus = () => input.select();
@@ -510,12 +629,12 @@ function renderPassage(message) {
   letters[0]?.focus();
 }
 
-// REQ-PASSAGE-02
+// REQ-PASSAGE-02, REQ-RACE-END-01
 $('submitBtn').onclick = () => {
   $('submitBtn').disabled = true;
   letters.forEach((input) => { input.disabled = true; });
   const answers = gaps.map((boxes) => boxes.map((input) => input.value).join(''));
-  ws.send(JSON.stringify({ type: 'submit', index: passage.index, answers }));
+  ws.send(JSON.stringify({ type: 'submit', raceId: passage.raceId, index: passage.index, answers }));
 };
 
 // REQ-REVIEW-01, REQ-SCORE-02
@@ -558,30 +677,27 @@ function renderResult({ results, reviewMs }) {
   $('submitBtn').classList.add('hidden');
   const next = $('nextBtn');
   next.classList.remove('hidden');
-  const label = passage.total === null || passage.index + 1 < passage.total
-    ? 'Next exercise'
-    : 'Finish';
   const unlockAt = performance.now() + reviewMs;
   const updateCountdown = () => {
     const seconds = Math.max(0, Math.ceil((unlockAt - performance.now()) / 1000));
     next.disabled = seconds > 0;
-    next.textContent = seconds ? `${label} (${seconds} s)` : label;
+    next.textContent = seconds ? `Next exercise (${seconds} s)` : 'Next exercise';
     if (!seconds) clearInterval(reviewTimer);
   };
   if (reviewMs > 0) reviewTimer = setInterval(updateCountdown, 100);
   updateCountdown();
 }
 
-// REQ-REVIEW-01, REQ-PASSAGE-02
+// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01
 $('nextBtn').onclick = () => {
   $('nextBtn').disabled = true;
-  ws.send(JSON.stringify({ type: 'next', index: passage.index }));
+  ws.send(JSON.stringify({ type: 'next', raceId: passage.raceId, index: passage.index }));
 };
 
-// REQ-REVIEW-01, REQ-PASSAGE-02
+// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
-    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || $('endRaceDialog').open) return;
   const next = $('nextBtn');
   if (next.closest('.hidden')) return;
   event.preventDefault();

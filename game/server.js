@@ -24,23 +24,19 @@ const ANIMAL_NAMES = [
   'Brave Squirrel',
   'Dapper Duck'
 ];
-// REQ-SCORE-01
-const SPRINT_TARGET = 5;
-const MARATHON_TARGET = 15;
-// REQ-PASSAGE-01
-const SPRINT_ROUNDS = 5;
-// REQ-SCORE-02
-const LONG_DISTANCE_TARGET = 20;
 // REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
 const SPRINT_REVIEW_MS_PER_ERROR = 5000;
 const LONG_DISTANCE_REVIEW_BASE_MS = 5000;
 
-// REQ-SETUP-01
+// REQ-SETUP-01, REQ-SCORE-01, REQ-SCORE-02
 const RACE_LENGTHS = new Map([
-  ['sprint', 'Sprint'],
-  ['long-distance', 'Long-distance']
+  ['sprint', { label: 'Sprint', target: 5 }],
+  ['long-distance', { label: 'Long-distance', target: 20 }]
 ]);
+
+// REQ-START-01
+const START_COUNTDOWN_MS = 5000;
 
 // REQ-SETUP-01, REQ-PASSAGE-01
 const TASK_FOLDERS = new Map([
@@ -70,8 +66,7 @@ function shuffle(items) {
 
 // REQ-PASSAGE-01, REQ-SCORE-02
 function loadTaskBanks(length, level) {
-  const sprint = length === 'sprint';
-  const pointValues = sprint ? [1] : [1, 2, 3, 4, 5];
+  const pointValues = length === 'sprint' ? [1] : [1, 2, 3, 4, 5];
   return new Map(pointValues.map((points) => {
     const file = path.join(__dirname, '..', 'tasks', TASK_FOLDERS.get(level), `${points}-point.json`);
     const rawTasks = JSON.parse(fs.readFileSync(file, 'utf8'))[length];
@@ -86,14 +81,7 @@ function loadTaskBanks(length, level) {
       const text = tokens.map(({ word, prefix, answer, after }) => word ?? prefix + answer + after).join(' ');
       return { text, tokens };
     });
-    const shuffled = shuffle(bank);
-    if (!sprint) return [points, shuffled];
-
-    const distinct = [...new Map(shuffled.map((task) => [task.text, task])).values()];
-    if (distinct.length < SPRINT_ROUNDS) {
-      throw new Error(`Sprint requires at least ${SPRINT_ROUNDS} distinct tasks in ${file}`);
-    }
-    return [points, distinct.slice(0, SPRINT_ROUNDS)];
+    return [points, shuffle(bank)];
   }));
 }
 
@@ -106,8 +94,8 @@ function longDistanceGapCount(score) {
   return 1;
 }
 
-// REQ-PASSAGE-01, REQ-SCORE-02
-function nextLongDistanceTask(player, points) {
+// REQ-PASSAGE-01
+function nextTask(player, points) {
   const bank = player.taskBanks.get(points);
   let available = bank.filter(({ text }) => !player.seenPassages.has(text));
   if (available.length === 0) {
@@ -123,21 +111,19 @@ function nextLongDistanceTask(player, points) {
 
 // REQ-PASSAGE-01, REQ-SCORE-02
 function prepareRound(player) {
-  const longDistance = raceLength === 'long-distance';
-  const maxPoints = longDistance ? longDistanceGapCount(player.score) : 1;
-  const task = longDistance ? nextLongDistanceTask(player, maxPoints) : raceTexts.get(1)[player.passage];
-  player.round = { finalTask: longDistance && maxPoints === 1, maxPoints, tokens: task.tokens };
+  const maxPoints = raceLength === 'long-distance' ? longDistanceGapCount(player.score) : 1;
+  const { tokens } = nextTask(player, maxPoints);
+  player.round = { maxPoints, tokens };
 }
 
-// REQ-PASSAGE-01, REQ-SCORE-02
+// REQ-PASSAGE-01, REQ-SCORE-02, REQ-RACE-END-01
 function sendPassage(ws, player) {
   prepareRound(player);
-  const { finalTask, maxPoints, tokens } = player.round;
+  const { maxPoints, tokens } = player.round;
   send(ws, {
     type: 'passage',
+    raceId,
     index: player.passage,
-    total: raceLength === 'long-distance' ? null : raceTexts.get(1).length,
-    finalTask,
     maxPoints,
     tokens: tokens.map((token) => {
       if (token.word !== undefined) return token;
@@ -150,7 +136,7 @@ function sendPassage(ws, player) {
 // ---------------------------------------------------------------
 // Game state (one shared lobby)
 // ---------------------------------------------------------------
-// REQ-SESSION-01, REQ-BOARD-01, REQ-START-01
+// REQ-SESSION-01, REQ-BOARD-01, REQ-START-01, REQ-LOBBY-HOST-01
 let phase = 'lobby'; // lobby | starting | running | finished
 let finalScores = null;
 const players = new Map();
@@ -159,26 +145,33 @@ let nextPlayerId = 1;
 let raceLength = null;
 let difficulty = null;
 let startTimer;
+let startDeadline = null;
+// REQ-RACE-END-01
+let raceId = 0;
 // REQ-PASSAGE-01
 let raceTexts = null;
-
-// REQ-SCORE-01, REQ-SCORE-02
-function scoreTarget() {
-  if (raceLength === 'sprint') return SPRINT_TARGET;
-  return raceLength === 'long-distance' ? LONG_DISTANCE_TARGET : MARATHON_TARGET;
-}
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02
+// REQ-LOBBY-HOST-01
+function getHostId() {
+  // The map follows join order, so removing the host promotes the next player.
+  return players.values().next().value?.id ?? null;
+}
+
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01
 function broadcastState() {
+  const format = RACE_LENGTHS.get(raceLength);
   const state = {
     type: 'state',
     phase,
-    target: scoreTarget(),
+    raceId: phase === 'lobby' ? null : raceId,
+    hostId: getHostId(),
+    target: format?.target ?? null,
     difficulty,
-    lengthLabel: RACE_LENGTHS.get(raceLength) ?? null,
+    lengthLabel: format?.label ?? null,
+    startsInMs: startDeadline === null ? null : Math.max(0, Math.ceil(startDeadline - performance.now())),
     players: finalScores ?? scoreboard()
   };
   for (const [ws, player] of players) {
@@ -196,7 +189,7 @@ function scoreboard() {
 // REQ-SESSION-01, REQ-PASSAGE-01
 function resetPlayer(player) {
   Object.assign(player, {
-    score: 0, passage: 0, nextAt: 0, done: false,
+    score: 0, passage: 0, nextAt: 0,
     taskBanks: new Map(raceTexts),
     seenPassages: new Set(),
     lastText: null,
@@ -204,7 +197,7 @@ function resetPlayer(player) {
   });
 }
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-RACE-END-01
 function startGame(ws, length, level) {
   try {
     raceTexts = loadTaskBanks(length, level);
@@ -215,14 +208,17 @@ function startGame(ws, length, level) {
   }
   raceLength = length;
   difficulty = level;
+  raceId++;
   phase = 'starting';
-  startTimer = setTimeout(beginRace, 2000);
+  startDeadline = performance.now() + START_COUNTDOWN_MS;
+  startTimer = setTimeout(beginRace, START_COUNTDOWN_MS);
   broadcastState();
 }
 
 // REQ-START-01, REQ-PASSAGE-01
 function beginRace() {
   startTimer = undefined;
+  startDeadline = null;
   phase = 'running';
   for (const [ws, player] of players) {
     resetPlayer(player);
@@ -231,16 +227,23 @@ function beginRace() {
   broadcastState();
 }
 
-// REQ-SCORE-01
-function finishIfComplete() {
-  if (phase !== 'running' || [...players.values()].some((player) => !player.done)) return;
-  finishGame();
-}
-
 // REQ-SCORE-01, REQ-BOARD-01
 function finishGame() {
   finalScores = scoreboard();
   phase = 'finished';
+}
+
+// REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01
+function resetLobby() {
+  clearTimeout(startTimer);
+  startTimer = undefined;
+  startDeadline = null;
+  phase = 'lobby';
+  finalScores = null;
+  raceLength = null;
+  difficulty = null;
+  raceTexts = null;
+  for (const player of players.values()) resetPlayer(player);
 }
 
 // ---------------------------------------------------------------
@@ -270,7 +273,7 @@ wss.on('connection', (ws) => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
-    // REQ-SESSION-01, REQ-BOARD-01
+    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
       const name = String(msg.name || '').trim().slice(0, 20)
@@ -287,17 +290,27 @@ wss.on('connection', (ws) => {
     const player = players.get(ws);
     if (!player) return;
 
-    // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01
+    // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01
     if (msg.type === 'start') {
-      if (phase === 'lobby' && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)
+      if (phase === 'lobby' && player.id === getHostId() && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)
         && TASK_FOLDERS.has(msg.difficulty)) {
         startGame(ws, msg.length, msg.difficulty);
       }
       return;
     }
 
-    // REQ-PASSAGE-02
-    if (phase !== 'running' || player.done || msg.index !== player.passage) return;
+    // REQ-RACE-END-01, REQ-LOBBY-HOST-01
+    if (msg.type === 'end-race') {
+      if (phase !== 'lobby' && msg.raceId === raceId && player.id === getHostId()
+        && msg.confirmation === 'end race') {
+        resetLobby();
+        broadcastState();
+      }
+      return;
+    }
+
+    // REQ-PASSAGE-02, REQ-RACE-END-01
+    if (phase !== 'running' || msg.raceId !== raceId || msg.index !== player.passage) return;
 
     // REQ-PASSAGE-02
     if (msg.type === 'submit' && !player.nextAt) {
@@ -319,7 +332,7 @@ wss.on('connection', (ws) => {
       const reviewMs = baseReviewMs + errorCount * reviewMsPerError;
       // REQ-SCORE-01, REQ-SCORE-02
       player.score += correctCount;
-      if (player.score >= scoreTarget()) {
+      if (player.score >= RACE_LENGTHS.get(raceLength).target) {
         finishGame();
         broadcastState();
         return;
@@ -330,33 +343,18 @@ wss.on('connection', (ws) => {
       broadcastState();
     }
 
-    // REQ-REVIEW-01, REQ-PASSAGE-02, REQ-SCORE-02
+    // REQ-REVIEW-01, REQ-PASSAGE-02
     if (msg.type === 'next' && player.nextAt && Date.now() >= player.nextAt) {
       player.passage++;
       player.nextAt = 0;
-      if (raceLength === 'long-distance' || player.passage < raceTexts.get(1).length) {
-        sendPassage(ws, player);
-      } else {
-        player.done = true;
-        send(ws, { type: 'complete', score: player.score });
-        finishIfComplete();
-        broadcastState();
-      }
+      sendPassage(ws, player);
     }
   });
 
-  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01
   ws.on('close', () => {
     players.delete(ws);
-    if (players.size === 0) {
-      clearTimeout(startTimer);
-      startTimer = undefined;
-      phase = 'lobby';
-      finalScores = null;
-      raceLength = null;
-      difficulty = null;
-      raceTexts = null;
-    } else finishIfComplete();
+    if (players.size === 0) resetLobby();
     broadcastState();
   });
 });
