@@ -197,6 +197,12 @@
 <link rel="stylesheet" href="/assets/game.css">
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+  <filter id="logo-refraction" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".024 .035" numOctaves="1" seed="7" result="ripples"/>
+    <feDisplacementMap in="SourceGraphic" in2="ripples" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
 <div id="joinView">
 <div id="joinPanels">
 <header id="title" class="game-header">
@@ -204,7 +210,9 @@
     <h1>RaceToC2</h1>
     <p>Read and Complete</p>
   </div>
-  <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
+  <span class="logo-glass">
+    <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
+  </span>
 </header>
 
 <div id="login">
@@ -275,11 +283,8 @@
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
     <p id="roundPoints"></p>
-    <button id="beginRound" class="hidden" aria-describedby="roundPoints">Begin round</button>
-    <div id="roundContent">
-      <div id="passage" class="text"></div>
-      <button id="submitBtn">Submit answers</button>
-    </div>
+    <div id="passage" class="text"></div>
+    <button id="submitBtn">Submit answers</button>
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
   </section>
@@ -547,13 +552,10 @@ function renderPassage(message) {
   $('passage').replaceChildren();
   $('review').replaceChildren();
   $('complete').textContent = '';
-  const preview = passage.total === null;
-  $('progress').textContent = preview
+  $('progress').textContent = passage.total === null
     ? `${passage.finalTask ? 'Final task' : 'Round'} · ${passage.index + 1}`
     : `Exercise ${passage.index + 1} of ${passage.total}`;
   $('roundPoints').textContent = `Up to ${passage.maxPoints} ${passage.maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
-  $('roundContent').classList.toggle('hidden', preview);
-  $('beginRound').classList.toggle('hidden', !preview);
   $('exercise').classList.remove('hidden');
   $('submitBtn').classList.remove('hidden');
   $('submitBtn').disabled = false;
@@ -598,16 +600,8 @@ function renderPassage(message) {
     word.append(token.after);
     $('passage').append(word, ' ');
   }
-  if (preview) $('beginRound').focus();
-  else letters[0]?.focus();
-}
-
-// REQ-SCORE-02, REQ-ENTRY-01
-$('beginRound').onclick = () => {
-  $('beginRound').classList.add('hidden');
-  $('roundContent').classList.remove('hidden');
   letters[0]?.focus();
-};
+}
 
 // REQ-PASSAGE-02
 $('submitBtn').onclick = () => {

@@ -13,8 +13,8 @@
 html {
   min-height: 100%;
   background:
-    radial-gradient(ellipse at 0% 40%, #fff0f8, transparent 56%),
-    radial-gradient(ellipse at 100% 90%, #f5f0ff, transparent 56%),
+    radial-gradient(ellipse at 0% 10%, #f3c5dd, transparent 56%),
+    radial-gradient(ellipse at 100% 10%, #cebdf1, transparent 56%),
     #fffefa;
   color: var(--plum);
 }
@@ -43,7 +43,6 @@ body {
   align-items: center;
   gap: clamp(0.75rem, 4vw, 2rem);
   margin: 0 0 1.5rem;
-  background: linear-gradient(112deg, #fffdfa 20%, var(--blush) 68%, #f8edff);
 }
 
 .game-header h1 {
@@ -59,16 +58,45 @@ body {
   font-weight: 650;
 }
 
-.game-header img {
-  display: block;
+.logo-glass {
+  position: relative;
   box-sizing: border-box;
   width: clamp(4.5rem, 15vw, 9.5rem);
-  height: auto;
+  aspect-ratio: 1;
   padding: clamp(0.35rem, 1.3vw, 0.9rem);
-  border: 1px solid #fff;
-  border-radius: 44% 56% 53% 47% / 56% 48% 52% 44%;
-  background: radial-gradient(circle at 54% 37%, #fff5b9, #ffecf6 76%);
-  box-shadow: 0 6px 20px #9c3d6c1a;
+  border: 1px solid rgb(255 255 255 / 68%);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 5px 16px rgb(0 0 0 / 10%);
+}
+
+.logo-glass::before,
+.logo-glass::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.logo-glass::before {
+  inset: 0;
+  backdrop-filter: url("#logo-refraction");
+  box-shadow: inset 1px 2px 3px rgb(255 255 255 / 85%),
+              inset -2px -3px 4px rgb(0 0 0 / 12%);
+}
+
+.logo-glass::after {
+  inset: 3px;
+  border: 1px solid transparent;
+  border-top-color: rgb(255 255 255 / 88%);
+  border-left-color: rgb(255 255 255 / 35%);
+}
+
+.logo-glass img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 #login:not(.hidden) {
