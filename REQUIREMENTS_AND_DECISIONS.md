@@ -21,6 +21,7 @@ DET Race is a browser-based multiplayer race built around English Read and Compl
 | REQ-UI-01 | Resolve interface elements by ID so game handlers can read controls and update the browser view. Use English for interface labels, instructions, and status messages. |
 | REQ-UI-PREVIEW-01 | Serve the playable game with the responsive retro design and its local assets on every launch. Use the shared lobby, game mode, race length, difficulty, and race controls. `npm start` serves the game on port 3000 by default. The separate preview server serves the learning-home prototype using the shared illustration. |
 | REQ-BACKDROP-01 | Give the playable game a static, milky-white backdrop with subtle blush and lilac gradients. Frame the title and book illustration in a pale pink and lilac header that shows the illustration on narrow screens. Match the header’s border, corners, and shadow on the join, race setup, standings, and exercise panels. Use a solid blush background on those panels and keep the standings padding compact to give the track more room. Use the header palette for the name field. Keep the pink and neon-yellow control accents. |
+| REQ-CI-01 | Run the automated suite on pull requests and pushes to `main` using locked dependencies. Verify the served game and assets, shared Sprint state, and that replaying a submission does not award a second point. Run the same suite locally with `npm test`. |
 
 ## Traceability
 
@@ -29,6 +30,10 @@ JavaScript comments identify the requirements implemented by the following funct
 Add or update requirements when game behavior changes and tag each new or changed function with the applicable requirements. Keep IDs stable and use an existing requirement when it already describes the behavior.
 
 ## Key decisions and challenges
+
+### 2026-12-05 · Added continuous integration for the multiplayer game
+
+- **Tested the real server with two independent WebSocket clients.** Driving a complete Sprint through the same protocol as the browser checks that the countdown leads to a shared first exercise, both clients see each score update, and the race finishes once the leader reaches five points. Sending a correct submission twice in order checks that only one result and point are recorded, without relying on browser click timing. The test starts its own server on an available port so it can run alongside a local game. REQ-CI-01, REQ-START-01, REQ-PASSAGE-02, REQ-SCORE-01, REQ-BOARD-01
 
 ### 2026-12-04 · Turned the scoreboard into a racetrack
 

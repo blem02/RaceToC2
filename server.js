@@ -377,4 +377,4 @@ wss.on('connection', (ws) => {
 });
 
 // REQ-HOST-01
-server.listen(PORT, () => console.log(`Listening at http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Listening at http://localhost:${server.address().port}`));
