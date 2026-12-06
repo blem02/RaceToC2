@@ -117,6 +117,11 @@ body {
 
 #name::placeholder { color: var(--rose-ink); }
 
+#name:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: -2px;
+}
+
 button:where(:not(.choice)) {
   min-height: 2.75rem;
   border: 2px solid var(--plum);
@@ -142,10 +147,14 @@ button:where(:not(.choice)):disabled {
   cursor: default;
 }
 
-button:where(:not(.choice)):focus-visible,
-#name:focus-visible {
+button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   outline: 3px dashed var(--plum);
   outline-offset: 4px;
+}
+
+:is(#joinBtn, #submitBtn):focus-visible {
+  outline: none;
+  box-shadow: 5px 5px var(--plum);
 }
 
 #endRace:not([hidden]) {
@@ -294,7 +303,7 @@ button:where(:not(.choice)):focus-visible,
 }
 
 @media (forced-colors: active) {
-  .choices::before { border-color: Highlight; }
+  .choices::before, :is(#joinBtn, #submitBtn):focus-visible { border-color: Highlight; }
   .choice:is([aria-expanded="true"], :has(input:checked)) { text-decoration: underline; }
   .choice:disabled, .choice:has(input:disabled) { color: GrayText; }
 }
@@ -449,6 +458,18 @@ button:where(:not(.choice)):focus-visible,
 .race-car::after { right: 15%; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .join-exit #joinBtn,
+  #submitBtn:focus:enabled {
+    animation: horizontal-nudge 360ms ease-in-out;
+  }
+
+  @keyframes horizontal-nudge {
+    from { translate: 0; animation-timing-function: ease-out; }
+    33.3333% { translate: 2px; }
+    66.6667% { translate: -2px; }
+    to { translate: 0; }
+  }
+
   .choices::before {
     transition: transform 640ms cubic-bezier(0.32, 0.12, 0.42, 1), opacity 320ms ease-in-out;
   }

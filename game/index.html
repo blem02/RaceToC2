@@ -242,12 +242,6 @@ function revealGame() {
     const sweepTiming = { duration: 900, fill: 'forwards' };
     $('title').animate(sweepFrames, sweepTiming);
     const sweep = login.animate(sweepFrames, sweepTiming);
-    login.animate([
-      { transform: 'translateX(0)', easing: 'ease-out' },
-      { transform: 'translateX(2px)', easing: 'ease-in-out' },
-      { transform: 'translateX(-2px)', easing: 'ease-in-out' },
-      { transform: 'translateX(0)' },
-    ], sweepTiming.duration * 0.4);
     sweep.onfinish = () => {
       panels.classList.add('hidden');
       panels.classList.remove('join-exit');
