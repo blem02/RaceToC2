@@ -1,5 +1,5 @@
 {
-  "name": "det-race",
+  "name": "RaceToC2",
   "version": "0.1.0",
   "description": "Multiplayer race based on DET Read and Complete exercises",
   "main": "game/server.js",

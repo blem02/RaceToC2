@@ -1,0 +1,191 @@
+<section id="race-car-concepts" aria-label="Race car shape comparison">
+  <style>
+    #race-car-concepts {
+      --ink: light-dark(#28132f, #29142f);
+      --paint: light-dark(#ff74bd, #f994c8);
+      --glass: light-dark(#fff9f9, #f7e9f4);
+      --track-border: light-dark(#ba9ccc, #735988);
+      --track-light: light-dark(#fff8f1, #3b2b45);
+      --track-dark: light-dark(#e8d8f4, #4a3558);
+      --finish-light: light-dark(#fff, #eddff3);
+    }
+
+    #race-car-concepts .lineup { width: 100%; table-layout: fixed; }
+    #race-car-concepts .model-column { width: 39%; }
+    #race-car-concepts .enlarged-column { width: 29%; }
+    #race-car-concepts .car-row { height: 3.375rem; }
+    #race-car-concepts th[scope="row"] { font-weight: 500; }
+
+    #race-car-concepts .car {
+      --scale: 1px;
+      --outline: polygon(0 46%, 22% 46%, 38% 0, 70% 0, 87% 46%, 100% 58%, 100% 100%, 0 100%);
+      --window: polygon(0 100%, 19% 0, 76% 0, 100% 100%);
+      --window-box: 18.18% 23% 55% 34%;
+      --body-bottom: 3;
+      --rear-axle: 15%;
+      --front-axle: 15%;
+      --wheel-size: 6;
+      position: relative;
+      display: block;
+      width: calc(28 * var(--scale));
+      height: calc(14 * var(--scale));
+    }
+
+    #race-car-concepts .enlarged { --scale: clamp(2.2px, 0.6vw, 3px); }
+
+    #race-car-concepts .body {
+      position: absolute;
+      inset: 0 0 calc(var(--body-bottom) * var(--scale));
+      background: var(--ink);
+      clip-path: var(--outline);
+    }
+
+    #race-car-concepts .body::before,
+    #race-car-concepts .body::after,
+    #race-car-concepts .car::before,
+    #race-car-concepts .car::after {
+      content: "";
+      position: absolute;
+    }
+
+    #race-car-concepts .body::before {
+      inset: var(--scale);
+      background: var(--paint);
+      clip-path: var(--outline);
+    }
+
+    #race-car-concepts .body::after {
+      inset: var(--window-box);
+      background: var(--glass);
+      clip-path: var(--window);
+    }
+
+    #race-car-concepts .car::before,
+    #race-car-concepts .car::after {
+      z-index: 1;
+      bottom: 0;
+      width: calc(var(--wheel-size) * var(--scale));
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--glass) 14%, var(--ink) 35%);
+    }
+
+    #race-car-concepts .car::before { left: var(--rear-axle); }
+    #race-car-concepts .car::after { right: var(--front-axle); }
+
+    #race-car-concepts .open-wheel {
+      --outline: polygon(2% 16%, 26% 16%, 26% 37%, 20% 43%, 20% 59%, 33% 59%, 44% 34%, 57% 34%, 64% 57%, 87% 65%, 88% 55%, 100% 55%, 100% 88%, 92% 93%, 7% 93%, 7% 42%, 2% 37%);
+      --window: polygon(0 100%, 20% 0, 70% 0, 100% 100%);
+      --window-box: 41% 41% 40% 43%;
+      --body-bottom: 2;
+      --rear-axle: 10%;
+      --front-axle: 11%;
+      --wheel-size: 7;
+    }
+
+    #race-car-concepts .wedge {
+      --outline: polygon(0 40%, 18% 38%, 34% 16%, 63% 16%, 80% 47%, 100% 67%, 100% 95%, 0 95%);
+      --window: polygon(0 100%, 23% 0, 66% 0, 100% 100%);
+      --window-box: 25% 25% 53% 28%;
+      --rear-axle: 11%;
+      --front-axle: 12%;
+    }
+
+    #race-car-concepts .rally {
+      --outline: polygon(2% 24%, 16% 24%, 23% 1%, 61% 1%, 76% 38%, 93% 48%, 100% 65%, 100% 92%, 1% 92%);
+      --window: polygon(0 100%, 8% 0, 43% 0, 43% 100%, 54% 100%, 54% 0, 76% 0, 100% 100%);
+      --window-box: 13% 28% 56% 22%;
+      --body-bottom: 2;
+      --rear-axle: 12%;
+      --front-axle: 12%;
+      --wheel-size: 7;
+    }
+
+    #race-car-concepts .muscle {
+      --outline: polygon(0 57%, 15% 47%, 31% 15%, 52% 15%, 66% 49%, 95% 47%, 100% 58%, 100% 95%, 0 95%);
+      --window: polygon(0 100%, 29% 0, 64% 0, 100% 100%);
+      --window-box: 24% 38% 53% 23%;
+      --rear-axle: 10%;
+      --front-axle: 12%;
+    }
+
+    #race-car-concepts .pickup {
+      --outline: polygon(0 42%, 34% 42%, 39% 0, 68% 0, 76% 40%, 97% 45%, 100% 54%, 100% 95%, 0 95%);
+      --window: polygon(0 100%, 5% 0, 76% 0, 100% 100%);
+      --window-box: 10% 27% 56% 42%;
+      --body-bottom: 2;
+      --rear-axle: 10%;
+      --front-axle: 10%;
+      --wheel-size: 7;
+    }
+
+    #race-car-concepts .van {
+      --outline: polygon(0 20%, 9% 0, 71% 0, 85% 13%, 96% 49%, 100% 60%, 100% 96%, 0 96%);
+      --window: polygon(0 100%, 0 0, 45% 0, 45% 100%, 55% 100%, 55% 0, 78% 0, 100% 100%);
+      --window-box: 11% 13% 52% 11%;
+      --rear-axle: 12%;
+      --front-axle: 11%;
+    }
+
+    #race-car-concepts .lane {
+      display: grid;
+      position: relative;
+      align-items: center;
+      height: 1.125rem;
+      border: 1px solid var(--track-border);
+      border-radius: 0.25rem;
+      background: repeating-linear-gradient(to right, var(--track-light) 0 25%, var(--track-dark) 25% 50%);
+    }
+
+    #race-car-concepts .lane .car { margin-left: clamp(3px, 1.2vw, 12px); }
+
+    #race-car-concepts .lane::after {
+      content: "";
+      position: absolute;
+      inset: 0 8% 0 auto;
+      width: 0.5rem;
+      background: repeating-conic-gradient(var(--ink) 0% 25%, var(--finish-light) 0% 50%) 0 0 / 0.5rem 0.5rem;
+    }
+  </style>
+  <table class="table table-sm lineup">
+    <colgroup><col class="model-column"><col class="enlarged-column"><col></colgroup>
+    <thead><tr><th scope="col">Model</th><th scope="col">Enlarged</th><th scope="col">In lane</th></tr></thead>
+    <tbody>
+      <tr class="car-row">
+        <th scope="row">Current retro car</th>
+        <td><span class="car enlarged" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Open-wheel racer<span class="sr-only"> with exposed wheels and a rear wing</span></th>
+        <td><span class="car enlarged open-wheel" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car open-wheel"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Wedge sports car<span class="sr-only"> with a low nose</span></th>
+        <td><span class="car enlarged wedge" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car wedge"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Rally hatchback<span class="sr-only"> with a squared-off rear</span></th>
+        <td><span class="car enlarged rally" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car rally"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Muscle car<span class="sr-only"> with a long hood</span></th>
+        <td><span class="car enlarged muscle" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car muscle"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Pickup truck<span class="sr-only"> with an open bed</span></th>
+        <td><span class="car enlarged pickup" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car pickup"><span class="body"></span></span></span></td>
+      </tr>
+      <tr class="car-row">
+        <th scope="row">Retro van<span class="sr-only"> with a tall, rounded body</span></th>
+        <td><span class="car enlarged van" aria-hidden="true"><span class="body"></span></span></td>
+        <td><span class="lane" aria-hidden="true"><span class="car van"><span class="body"></span></span></span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
