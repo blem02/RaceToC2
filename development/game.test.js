@@ -2,12 +2,15 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { on, once } = require('node:events');
 const { readFileSync } = require('node:fs');
+const { createServer, get } = require('node:http');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
 const { runInNewContext } = require('node:vm');
 const WebSocket = require('ws');
+const { createPictureRace, pictures } = require('../game/picture-race');
+const { gradePicture } = require('../game/picture-grader');
 
 // REQ-PASSAGE-01, REQ-SCORE-01
 const b2SprintAnswers = {
@@ -23,11 +26,11 @@ const b2SprintAnswers = {
   coll: 'ected'
 };
 
-// REQ-HOST-01, REQ-UI-PREVIEW-01
-async function startServer(t) {
+// REQ-HOST-01, REQ-UI-PREVIEW-01, REQ-CI-01, REQ-PICTURE-GRADE-01
+async function startServer(t, env = {}) {
   const server = spawn(process.execPath, ['game/server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, PORT: '0', ...env },
     stdio: ['ignore', 'pipe', 'inherit']
   });
   const closed = once(server, 'close');
@@ -51,9 +54,9 @@ async function startServer(t) {
 }
 
 // REQ-HOST-01, REQ-SESSION-01, REQ-RACE-END-01
-async function connectPlayer(t, address) {
+async function connectPlayer(t, address, receiveTimeout = 15_000) {
   const socket = new WebSocket(address.replace(/^http:/, 'ws:'));
-  const messages = on(socket, 'message', { signal: AbortSignal.timeout(15000) });
+  const messages = on(socket, 'message', { signal: AbortSignal.timeout(receiveTimeout) });
   t.after(async () => {
     socket.terminate();
     await messages.return();
@@ -113,12 +116,12 @@ test('assigns an animal name when a player joins without a name', { timeout: 100
   }
 });
 
-// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01, REQ-RACE-END-01, REQ-ENTRY-01
+// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01, REQ-RACE-END-01, REQ-ENTRY-01, REQ-PICTURE-RACE-01
 function loadGameView(elements, browserGlobals = {}) {
   const html = readFileSync(path.join(__dirname, '../game/index.html'), 'utf8');
   const [, script] = html.match(/<script>([\s\S]+?)<\/script>/);
   // Run the served script with just the DOM methods needed by the tested controls.
-  return runInNewContext(`${script}\nrenderRaceBoard = () => {};\n({ renderState, renderPassage });`, {
+  return runInNewContext(`${script}\nrenderRaceBoard = () => {};\n({ renderState, renderPassage, renderPictureRound, renderPictureReview });`, {
     ...browserGlobals,
     document: {
       getElementById: (id) => (elements[id] ??= {}),
@@ -144,6 +147,326 @@ function lobbyElement(...classNames) {
     focus() {}
   };
 }
+
+// REQ-CI-01, REQ-PICTURE-GRADE-01
+function ollamaGrade(checklist, answer) {
+  const details = Object.fromEntries(checklist.map(({ id, fact }) => [id, answer.includes(fact)
+    ? { status: 'supported', evidence: fact }
+    : { status: 'missing', evidence: '' }]));
+  return {
+    details, grammar: 2, wording: 2,
+    grammarCorrections: [], wordingAlternatives: []
+  };
+}
+
+// REQ-CI-01, REQ-PICTURE-GRADE-01, REQ-PICTURE-REVIEW-01
+test('a full grammar score can include corrections quoted from the submission', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const request = JSON.parse(body);
+    const { checklist, answer } = JSON.parse(request.messages[1].content);
+    const grade = ollamaGrade(checklist, answer);
+    grade.grammarCorrections = [
+      { original: 'The woman hold a book', replacement: 'The woman holds a book' },
+      { original: 'The dog sleep', replacement: 'The dog sleeps' }
+    ];
+    grade.wordingAlternatives = [{ original: 'a book', replacement: 'a volume' }];
+    return Response.json({ message: { content: JSON.stringify(grade) } });
+  });
+
+  const grade = await gradePicture('The woman hold a book.', pictures[0].facts, AbortSignal.timeout(1000));
+  assert.equal(grade.grammar, 2);
+  assert.deepEqual(grade.grammarCorrections, [
+    { original: 'The woman hold a book', replacement: 'The woman holds a book' }
+  ]);
+  assert.equal(grade.wordingTip, '“a book” → “a volume”');
+});
+
+// REQ-CI-01, REQ-PICTURE-GRADE-01
+async function startOllamaStub(t) {
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    assert.equal(body.model, 'test-model');
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/api/show') {
+      res.end('{}');
+      return;
+    }
+    assert.equal(req.url, '/api/chat');
+    assert.equal(body.stream, false);
+    assert.equal(body.format.type, 'object');
+    const { checklist, answer } = JSON.parse(body.messages[1].content);
+    assert.equal(checklist.length, 6);
+    requests.push(answer);
+    const grade = ollamaGrade(checklist, answer);
+    if (requests.length === 1) {
+      grade.details[1].evidence = 'Evidence absent from the answer';
+    } else if (answer === pictures[0].facts[0]) {
+      grade.details[1].evidence = 'A woman sits ... facing the viewer.';
+    }
+    res.end(JSON.stringify({ message: { content: JSON.stringify(grade) } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  return { requests, url: `http://127.0.0.1:${server.address().port}` };
+}
+
+// REQ-CI-01, REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01, REQ-PICTURE-GRADE-01, REQ-PICTURE-REVIEW-01
+test('both racers score together and finish after reviewing three shared pictures', { timeout: 60_000 }, async (t) => {
+  const grader = await startOllamaStub(t);
+  const address = await startServer(t, { OLLAMA_BASE_URL: grader.url, OLLAMA_MODEL: 'test-model' });
+  const host = await connectPlayer(t, address, 60_000);
+  const guest = await connectPlayer(t, address, 60_000);
+  host.send({ type: 'join', name: 'Host' });
+  const { playerId: hostId } = await host.receive('state');
+  guest.send({ type: 'join', name: 'Guest' });
+  await host.receive('state');
+  const { playerId: guestId } = await guest.receive('state');
+  guest.send({ type: 'start', mode: 'picture' });
+  await guest.flush();
+  host.send({ type: 'start', mode: 'picture' });
+  const starting = await host.receive('state');
+  const raceId = starting.raceId;
+  assert.equal(starting.mode, 'picture');
+  assert.equal(starting.phase, 'starting');
+  assert.equal(starting.startsInMs, null);
+  assert.equal(starting.target, 30);
+  assert.equal((await guest.receive('state')).raceId, raceId);
+
+  const spectator = await connectPlayer(t, address, 60_000);
+
+  for (const [index, picture] of pictures.entries()) {
+    const currentHost = await host.receive('picture-round');
+    const currentGuest = await guest.receive('picture-round');
+    assert.equal(currentHost.index, index);
+    assert.equal(currentGuest.index, index);
+    assert.equal(currentHost.total, 3);
+    assert.equal(currentHost.maxPoints, 10);
+    assert.ok(currentHost.previewMs > 14_000 && currentHost.previewMs <= 15_000);
+    assert.equal(currentHost.writingMs, 60_000);
+    assert.equal(currentHost.image, picture.image);
+    assert.equal(currentGuest.image, currentHost.image);
+    assert.equal(currentHost.facts, undefined);
+    assert.equal(currentHost.title, undefined);
+    const [asset] = await once(get(address + currentHost.image, { agent: false }), 'response');
+    assert.equal(asset.headers['content-type'], 'image/jpeg');
+    let imageBytes = 0;
+    for await (const chunk of asset) imageBytes += chunk.length;
+    assert.ok(imageBytes > 0);
+
+    if (index === 0) {
+      await host.receive('state');
+      await guest.receive('state');
+      spectator.send({ type: 'join', name: 'Spectator' });
+      const watching = await spectator.receive('state');
+      assert.equal(watching.phase, 'running');
+      assert.equal(watching.spectator, true);
+      assert.deepEqual(watching.players.map(({ id }) => id), [hostId, guestId]);
+      await host.receive('state');
+      await guest.receive('state');
+    }
+
+    for (const racer of [host, guest]) {
+      const writing = await racer.receive('picture-writing');
+      assert.equal(writing.index, index);
+      assert.ok(writing.writingMs > 59_000 && writing.writingMs <= 60_000);
+    }
+
+    const answer = picture.facts.slice(0, 2).join(' ');
+    const secondAnswer = picture.facts[0];
+    const submissionsBefore = grader.requests.length;
+    spectator.send({ type: 'picture-submit', raceId, index, answer: 'Spectator answer' });
+    host.send({ type: 'picture-submit', raceId, index, answer });
+    assert.equal((await host.receive('picture-wait')).stage, 'submitted');
+    host.send({ type: 'picture-submit', raceId, index, answer: 'Duplicate answer' });
+    guest.send({ type: 'picture-submit', raceId, index: index + 1, answer: 'Wrong round' });
+    await Promise.all([host.flush(), guest.flush(), spectator.flush()]);
+    assert.equal(grader.requests.length, submissionsBefore);
+
+    guest.send({ type: 'picture-submit', raceId, index, answer: secondAnswer });
+    for (const racer of [host, guest]) assert.equal((await racer.receive('picture-wait')).stage, 'grading');
+    const state = await host.receive('state');
+    assert.equal(state.phase, 'running');
+    assert.deepEqual(state.players.map(({ score }) => score), [6 * (index + 1), 5 * (index + 1)]);
+    assert.deepEqual((await guest.receive('state')).players, state.players);
+    assert.deepEqual((await spectator.receive('state')).players, state.players);
+    const review = await host.receive('picture-review');
+    const guestReview = await guest.receive('picture-review');
+    assert.equal(review.answer, answer);
+    assert.equal(guestReview.answer, secondAnswer);
+    assert.equal(review.grade.score, 6);
+    assert.equal(guestReview.grade.score, 5);
+    assert.deepEqual(review.grade.missing, picture.facts.slice(2));
+    assert.equal(review.grade.wordingTip, '');
+    assert.equal(review.source, picture.source);
+    assert.ok(review.reviewMs > 59_000 && review.reviewMs <= 60_000);
+    assert.equal(review.final, index === 2);
+
+    host.send({ type: 'picture-ready', raceId, index });
+    host.send({ type: 'picture-ready', raceId, index });
+    await host.flush();
+    guest.send({ type: 'picture-ready', raceId, index });
+  }
+
+  const finished = await host.receive('state');
+  assert.equal(finished.phase, 'finished');
+  assert.deepEqual(finished.players.map(({ id, score }) => [id, score]), [[hostId, 18], [guestId, 15]]);
+  assert.deepEqual((await guest.receive('state')).players, finished.players);
+  assert.equal(grader.requests.length, 7);
+  assert.equal(grader.requests.includes('Duplicate answer'), false);
+  assert.equal(grader.requests.includes('Wrong round'), false);
+  assert.equal(grader.requests.includes('Spectator answer'), false);
+});
+
+// REQ-CI-01, REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01
+test('one player can start, submit, and review all three pictures alone', { timeout: 60_000 }, async (t) => {
+  const grader = await startOllamaStub(t);
+  const address = await startServer(t, { OLLAMA_BASE_URL: grader.url, OLLAMA_MODEL: 'test-model' });
+  const player = await connectPlayer(t, address, 60_000);
+  player.send({ type: 'join', name: 'Solo' });
+  const { playerId } = await player.receive('state');
+  player.send({ type: 'start', mode: 'picture' });
+  const { raceId, phase, target } = await player.receive('state');
+  assert.equal(phase, 'starting');
+  assert.equal(target, 30);
+
+  for (const [index, picture] of pictures.entries()) {
+    assert.equal((await player.receive('picture-round')).index, index);
+    if (index === 0) assert.equal((await player.receive('state')).phase, 'running');
+    assert.equal((await player.receive('picture-writing')).index, index);
+    const answer = picture.facts[0];
+    player.send({ type: 'picture-submit', raceId, index, answer });
+    assert.equal((await player.receive('picture-wait')).stage, 'grading');
+    assert.equal((await player.receive('state')).players[0].score, (index + 1) * 5);
+    const review = await player.receive('picture-review');
+    assert.equal(review.grade.score, 5);
+    assert.equal(review.reviewMs, null);
+    player.send({ type: 'picture-ready', raceId, index });
+  }
+
+  const finished = await player.receive('state');
+  assert.equal(finished.phase, 'finished');
+  assert.deepEqual(finished.players, [{ id: playerId, name: 'Solo', score: 15 }]);
+});
+
+// REQ-CI-01, REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01, REQ-PICTURE-GRADE-01
+test('the preview locks writing for 15 seconds before the writing and review deadlines', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const { checklist, answer } = JSON.parse(JSON.parse(body).messages[1].content);
+    return Response.json({ message: { content: JSON.stringify(ollamaGrade(checklist, answer)) } });
+  });
+  const host = { id: 1, score: 0 };
+  const guest = { id: 2, score: 0 };
+  const events = [];
+  const race = createPictureRace({
+    raceId: 7, entrants: [[1, host], [2, guest]],
+    send: (id, message) => events.push({ id, ...message }), broadcast() {}, finish() {}
+  });
+  t.after(() => race.cancel());
+  race.start();
+  race.handle(1, 1, { type: 'picture-submit', raceId: 7, index: 0, answer: 'An early submission.' });
+  race.handle(2, 2, { type: 'picture-draft', raceId: 7, index: 0, answer: 'An early draft.' });
+  t.mock.timers.tick(14_999);
+  assert.deepEqual(events.map(({ type }) => type), ['picture-round', 'picture-round']);
+  t.mock.timers.tick(1);
+  assert.deepEqual(events.slice(2).map(({ type }) => type), ['picture-writing', 'picture-writing']);
+  race.handle(1, 1, { type: 'picture-draft', raceId: 7, index: 0, answer: 'An earlier draft.' });
+  race.handle(1, 1, { type: 'picture-draft', raceId: 7, index: 0, answer: pictures[0].facts[0] });
+  t.mock.timers.tick(59_999);
+  assert.equal(events.length, 4);
+  t.mock.timers.tick(1);
+  await new Promise(setImmediate);
+  const reviews = events.filter(({ type }) => type === 'picture-review');
+  assert.deepEqual(reviews.map(({ answer, grade }) => [answer, grade.score]), [[pictures[0].facts[0], 5], ['', 0]]);
+  assert.deepEqual([host.score, guest.score], [5, 0]);
+
+  race.handle(1, 1, { type: 'picture-ready', raceId: 7, index: 0 });
+  t.mock.timers.tick(59_999);
+  assert.equal(events.filter(({ type, index }) => type === 'picture-round' && index === 1).length, 0);
+  t.mock.timers.tick(1);
+  assert.deepEqual(events.filter(({ type, index }) => type === 'picture-round' && index === 1).map(({ id }) => id), [1, 2]);
+
+  race.cancel();
+  t.mock.timers.tick(15_000);
+  assert.equal(events.some(({ type, index }) => type === 'picture-writing' && index === 1), false);
+});
+
+// REQ-CI-01, REQ-PICTURE-REVIEW-01
+test('a solo review stays open until the player is ready', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const player = { id: 1, score: 0 };
+  const events = [];
+  const race = createPictureRace({
+    raceId: 7, entrants: [[1, player]],
+    send: (_id, message) => events.push(message), broadcast() {}, finish() {}
+  });
+  t.after(() => race.cancel());
+  race.start();
+  t.mock.timers.tick(15_000);
+  race.handle(1, 1, { type: 'picture-submit', raceId: 7, index: 0, answer: '' });
+  await new Promise(setImmediate);
+  const review = events.at(-1);
+  assert.equal(review.type, 'picture-review');
+  assert.equal(review.reviewMs, null);
+
+  t.mock.timers.tick(120_000);
+  assert.equal(events.at(-1), review);
+
+  race.handle(1, 1, { type: 'picture-ready', raceId: 7, index: 0 });
+  assert.equal(events.at(-1).type, 'picture-round');
+  assert.equal(events.at(-1).index, 1);
+});
+
+// REQ-CI-01, REQ-PICTURE-RACE-01
+test('the picture form opens at the preview deadline and supports writing-only rounds from older servers', () => {
+  let now = 0;
+  let tick;
+  const elements = {
+    setup: lobbyElement(),
+    raceBriefing: lobbyElement(),
+    pictureProgress: lobbyElement(),
+    pictureAnswer: lobbyElement(),
+    pictureAnswerForm: {},
+    pictureTimer: {},
+    pictureGrade: lobbyElement(),
+    pictureGrammarCorrections: { replaceChildren() {} },
+    pictureMissingList: { replaceChildren() {} }
+  };
+  const { renderPictureRound, renderPictureReview } = loadGameView(elements, {
+    performance: { now: () => now },
+    setInterval(callback) { tick = callback; },
+    clearInterval() { tick = undefined; }
+  });
+  const picture = { index: 0, total: 3, image: pictures[0].image, writingMs: 60_000 };
+
+  renderPictureRound(picture);
+  assert.equal(elements.pictureAnswerForm.hidden, false);
+  assert.equal(elements.pictureTimer.textContent, '60 s to write');
+  renderPictureReview({
+    answer: 'The woman holds a book.', reviewMs: null,
+    grade: { score: 5, details: 1, grammar: 2, wording: 2, grammarTip: 'Clear description.', missing: [] }
+  });
+  assert.equal(elements.pictureAnswer.readOnly, true);
+  assert.equal(elements.pictureGrammarTip.textContent, 'Clear description.');
+  assert.equal(elements.pictureReady.disabled, false);
+
+  renderPictureRound({ ...picture, previewMs: 15_000 });
+  assert.equal(elements.pictureAnswerForm.hidden, true);
+  assert.equal(elements.pictureTimer.textContent, '15 s until writing starts');
+  now = 14_999;
+  tick();
+  assert.equal(elements.pictureAnswerForm.hidden, true);
+
+  now = 16_100;
+  tick();
+  assert.equal(elements.pictureAnswerForm.hidden, false);
+  assert.equal(elements.pictureAnswer.readOnly, false);
+  assert.equal(elements.pictureTimer.textContent, '59 s to write');
+});
 
 // REQ-CI-01, REQ-LOBBY-HOST-01
 test('the lobby script switches from the guest hint to setup when the guest becomes host', () => {
@@ -233,7 +556,7 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
     assert.equal(elements.confirmEndRace.disabled, disabled);
   }
 
-  renderState({ phase: 'lobby', raceId: null, playerId: 1, hostId: 1 });
+  renderState({ phase: 'lobby', raceId: null, playerId: 1, hostId: 1, players: [{ id: 1, name: 'Racer' }] });
   assert.equal(elements.endRace.hidden, true);
   assert.equal(elements.endRaceDialog.open, false);
   assert.equal(elements.setup.inert, false);

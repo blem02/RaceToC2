@@ -104,7 +104,7 @@
 <header id="title" class="game-header">
   <div>
     <h1>RaceToC2</h1>
-    <p>Read and Complete</p>
+    <p>English practice races</p>
   </div>
   <span class="logo-glass">
     <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
@@ -129,7 +129,7 @@
   <section class="race-board" aria-labelledby="race-heading">
     <h2 id="race-heading">Race standings</h2>
     <div class="race-scale" aria-hidden="true">
-      <div class="race-endpoints"><span>Start</span><span>Finish</span></div>
+      <div class="race-endpoints"><span>Start</span><span id="raceEndpoint">Finish</span></div>
     </div>
     <ul id="board" class="race-lanes" role="list"></ul>
     <template id="race-lane-template">
@@ -139,6 +139,7 @@
           <div>
             <span class="race-name"></span>
             <span class="race-you" hidden>You</span>
+            <span class="race-score" hidden></span>
           </div>
         </div>
         <div class="race-road">
@@ -155,7 +156,7 @@
         <h2 id="modeHeading">Choose a game mode</h2>
         <div class="choices">
           <button id="raceMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Read and Complete</button>
-          <button class="choice" type="button" disabled>More modes coming soon</button>
+          <button id="pictureMode" class="choice" type="button" aria-controls="pictureSetup" aria-expanded="false">Picture Description</button>
         </div>
       </section>
       <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
@@ -179,6 +180,9 @@
           </div>
         </div>
       </form>
+      <form id="pictureSetup" hidden>
+        <p id="pictureSetupHint" tabindex="-1"></p>
+      </form>
     </div>
     <button id="startRace" type="submit" form="lengthStep" aria-live="polite" hidden>Start race</button>
   </div>
@@ -189,6 +193,48 @@
     <button id="submitBtn">Submit answers</button>
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
+  </section>
+  <section id="pictureExercise" aria-labelledby="pictureProgress" hidden>
+    <div class="picture-heading">
+      <h2 id="pictureProgress" tabindex="-1"></h2>
+      <p id="pictureTimer" role="timer"></p>
+    </div>
+    <div id="pictureTask" class="picture-task">
+      <h3>Your task</h3>
+      <p id="pictureInstructions">Describe the picture in English. Mention the main people or objects, what’s happening, and where things are. You have 60 seconds to write.</p>
+    </div>
+    <div class="picture-layout">
+      <figure>
+        <img id="roundPicture" alt="Artwork for this round">
+        <figcaption id="pictureCredit" hidden>
+          <a id="pictureSource" target="_blank" rel="noopener"></a>
+          <span> · National Gallery of Art · CC0</span>
+        </figcaption>
+      </figure>
+      <div>
+        <form id="pictureAnswerForm" hidden>
+          <label for="pictureAnswer">Describe what you see</label>
+          <textarea id="pictureAnswer" rows="5" lang="en" spellcheck="false" aria-describedby="pictureInstructions"></textarea>
+          <button id="pictureSubmit" type="submit">Submit description</button>
+        </form>
+        <p id="pictureStatus" role="status" hidden></p>
+        <div id="pictureReview" hidden>
+          <h3 id="pictureGrade" tabindex="-1"></h3>
+          <p id="pictureBreakdown" hidden></p>
+          <div id="pictureGrammar" hidden>
+            <h4>Grammar practice</h4>
+            <ul id="pictureGrammarCorrections" hidden></ul>
+            <p id="pictureGrammarTip" hidden></p>
+          </div>
+          <p id="pictureWording" hidden></p>
+          <div id="pictureMissing" hidden>
+            <h4>Details to add</h4>
+            <ul id="pictureMissingList"></ul>
+          </div>
+          <button id="pictureReady" type="button">Ready for next picture</button>
+        </div>
+      </div>
+    </div>
   </section>
   <dialog id="endRaceDialog" aria-labelledby="endRaceHeading" aria-describedby="endRaceDescription">
     <form id="endRaceForm">
@@ -214,6 +260,8 @@ let passage, gaps, letters, reviewTimer;
 let countdownTimer;
 // REQ-RACE-END-01
 let activeRaceId = null;
+// REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01
+let selectedMode, lobbyPlayerCount, pictureRound, pictureTimer;
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
@@ -252,7 +300,7 @@ function revealGame() {
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01
+// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01, REQ-PICTURE-RACE-01
 $('joinBtn').onclick = () => {
   const button = $('joinBtn');
   const status = $('joinStatus');
@@ -270,6 +318,7 @@ $('joinBtn').onclick = () => {
   connection.onclose = () => {
     clearTimeout(timeout);
     if (joined) {
+      clearPictureRound();
       $('endRace').hidden = true;
       const dialog = $('endRaceDialog');
       if (dialog.open) dialog.close();
@@ -324,22 +373,56 @@ $('endRaceForm').onsubmit = (event) => {
   $('endRaceDialog').close();
 };
 
-// REQ-SETUP-01, REQ-RACE-END-01
+// REQ-SETUP-01, REQ-RACE-END-01, REQ-PICTURE-RACE-01
 function resetRaceChoices() {
   $('lengthStep').reset();
-  $('startRace').hidden = true;
+  const start = $('startRace');
+  start.hidden = true;
+  if (selectedMode === 'picture') {
+    start.setAttribute('form', 'lengthStep');
+    start.disabled = false;
+  }
+  selectedMode = null;
   $('difficultyStep').classList.add('hidden');
+  $('pictureSetup').hidden = true;
+  $('pictureMode').ariaExpanded = 'false';
 }
 
-// REQ-SETUP-01, REQ-LOBBY-HOST-01
+// REQ-SETUP-01, REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01
 $('raceMode').onclick = () => {
   const form = $('lengthStep');
   if ($('setup').classList.contains('hidden') || !form.classList.contains('hidden')) return;
   resetRaceChoices();
+  selectedMode = 'race';
   $('raceMode').setAttribute('aria-expanded', 'true');
   form.classList.remove('hidden');
   $('lengthHeading').focus({ preventScroll: true });
 };
+
+// REQ-SETUP-01, REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01
+$('pictureMode').onclick = () => {
+  if ($('setup').classList.contains('hidden') || selectedMode === 'picture') return;
+  resetRaceChoices();
+  selectedMode = 'picture';
+  $('raceMode').setAttribute('aria-expanded', 'false');
+  $('lengthStep').classList.add('hidden');
+  $('pictureMode').ariaExpanded = 'true';
+  $('pictureSetup').hidden = false;
+  const start = $('startRace');
+  start.setAttribute('form', 'pictureSetup');
+  start.hidden = false;
+  updatePictureSetup();
+  $('pictureSetupHint').focus({ preventScroll: true });
+};
+
+// REQ-PICTURE-RACE-01, REQ-SETUP-01
+function updatePictureSetup() {
+  const tooManyPlayers = lobbyPlayerCount > 2;
+  $('pictureSetupHint').textContent = tooManyPlayers
+    ? 'Picture Description supports up to two players.'
+    : 'Play solo or with one opponent. Describe three pictures in English for up to 10 points each.';
+  $('startRace').disabled = tooManyPlayers;
+}
 
 // REQ-SETUP-01
 $('lengthChoices').onchange = () => {
@@ -357,18 +440,27 @@ $('difficultyStep').onchange = (event) => {
 // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
+  const setup = new FormData(event.currentTarget);
+  requestRaceStart({ mode: 'race', length: setup.get('length'), difficulty: setup.get('difficulty') });
+};
+
+// REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01, REQ-START-01
+$('pictureSetup').onsubmit = (event) => {
+  event.preventDefault();
+  requestRaceStart({ mode: 'picture' });
+};
+
+// REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-PICTURE-RACE-01
+function requestRaceStart(settings) {
   const start = $('startRace');
-  if ($('setup').classList.contains('hidden') || start.hidden || start.disabled) return;
+  if ($('setup').classList.contains('hidden') || start.hidden || start.disabled || selectedMode !== settings.mode) return;
   if (ws.readyState !== WebSocket.OPEN) {
     $('banner').textContent = 'Connection lost. Reload to rejoin.';
     return;
   }
-  const setup = new FormData(event.currentTarget);
   showStartingRace();
-  ws.send(JSON.stringify({
-    type: 'start', mode: 'race', length: setup.get('length'), difficulty: setup.get('difficulty')
-  }));
-};
+  ws.send(JSON.stringify({ type: 'start', ...settings }));
+}
 
 // REQ-START-01
 function showStartingRace() {
@@ -400,30 +492,42 @@ function collapseSetup(panel) {
   };
 }
 
-// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02
-function showRaceBriefing({ lengthLabel, difficulty, target, startsInMs }) {
-  const deadline = performance.now() + startsInMs;
+// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01
+function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, pictureImages, players }) {
   const briefing = $('raceBriefing');
   const timer = $('raceCountdown');
   if (briefing.classList.contains('hidden')) {
     const title = $('raceBriefingTitle');
-    title.textContent = `Read and Complete · ${lengthLabel} · ${difficulty}`;
-    const format = lengthLabel === 'Sprint'
-      ? 'Each sentence has one gap.'
-      : 'Passages have fewer gaps as your score rises.';
-    $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+    if (mode === 'picture') {
+      title.textContent = 'Picture Description';
+      const goal = players.length === 1 ? 'See your total after three pictures.' : 'The highest total after three pictures wins.';
+      $('raceBriefingRules').textContent = `Look at each picture for 15 seconds, then take 60 seconds to describe it. ${goal}`;
+      for (const image of pictureImages) new Image().src = image;
+    } else {
+      title.textContent = `Read and Complete · ${lengthLabel} · ${difficulty}`;
+      const format = lengthLabel === 'Sprint'
+        ? 'Each sentence has one gap.'
+        : 'Passages have fewer gaps as your score rises.';
+      $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+    }
     $('banner').classList.add('hidden');
     briefing.classList.remove('hidden');
     title.focus();
   }
 
+  clearInterval(countdownTimer);
+  if (mode === 'picture') {
+    timer.textContent = 'Checking Ollama…';
+    return;
+  }
+
+  const deadline = performance.now() + startsInMs;
   const updateCountdown = () => {
     const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     const label = seconds ? `Starts in ${seconds} s` : 'Starting race…';
     if (timer.textContent !== label) timer.textContent = label;
     if (seconds === 0) clearInterval(countdownTimer);
   };
-  clearInterval(countdownTimer);
   countdownTimer = setInterval(updateCountdown, 100);
   updateCountdown();
 }
@@ -448,9 +552,10 @@ function restoreStartControls() {
   start.textContent = 'Start race';
 }
 
-// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01
+// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01, REQ-PICTURE-RACE-01
 function resetRaceView() {
   hideRaceBriefing();
+  clearPictureRound();
   clearInterval(reviewTimer);
   passage = gaps = letters = undefined;
   $('exercise').classList.add('hidden');
@@ -464,13 +569,13 @@ function resetRaceView() {
   $('endRace').disabled = false;
 }
 
-// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01
+// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01, REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01
 function handle(m) {
   if (m.type === 'state') renderState(m);
   if (m.type === 'start-error') {
     restoreStartControls();
     $('setup').classList.remove('hidden');
-    $('banner').textContent = 'Could not load exercises. Choose another option or try again.';
+    $('banner').textContent = m.message || 'Could not load exercises. Choose another option or try again.';
     $('startRace').focus({ preventScroll: true });
   }
   if (m.type === 'passage') {
@@ -479,15 +584,24 @@ function handle(m) {
     renderPassage(m);
   }
   if (m.type === 'result' && m.index === passage?.index) renderResult(m);
+  if (m.raceId !== activeRaceId) return;
+  if (m.type === 'picture-round') renderPictureRound(m);
+  if (m.index !== pictureRound?.index) return;
+  if (m.type === 'picture-writing') renderPictureWriting(m.writingMs);
+  if (m.type === 'picture-wait') showPictureWait(m.stage);
+  if (m.type === 'picture-review') renderPictureReview(m);
 }
 
-// REQ-BOARD-01
-function renderRaceBoard({ phase, players, playerId, target }) {
+// REQ-BOARD-01, REQ-PICTURE-RACE-01
+function renderRaceBoard({ phase, mode, players, playerId, target }) {
   const board = $('board');
   const hasTarget = phase !== 'lobby';
+  const isPictureRace = mode === 'picture';
   const showAllLanes = phase === 'lobby' || phase === 'finished';
   const tileCount = hasTarget ? target + 1 : 1;
   board.toggleAttribute('data-tiled', hasTarget);
+  board.toggleAttribute('data-points', isPictureRace);
+  $('raceEndpoint').textContent = isPictureRace ? `${target} pts` : 'Finish';
   board.style.setProperty('--tile-width', `${100 / tileCount}%`);
 
   const lanes = new Map(Array.from(board.children, (lane) => [Number(lane.dataset.playerId), lane]));
@@ -506,9 +620,13 @@ function renderRaceBoard({ phase, players, playerId, target }) {
     lane.dataset.paint = (player.id - 1) % 6;
     const isMe = player.id === playerId;
     lane.toggleAttribute('data-self', isMe);
-    lane.querySelector('.race-rank').textContent = `#${index + 1}`;
+    const rank = isPictureRace && phase === 'finished' && player.score === players[0].score ? 1 : index + 1;
+    lane.querySelector('.race-rank').textContent = `#${rank}`;
     lane.querySelector('.race-name').textContent = player.name;
     lane.querySelector('.race-you').hidden = !isMe;
+    const points = lane.querySelector('.race-score');
+    points.hidden = !isPictureRace;
+    points.textContent = `${player.score} pts`;
 
     const score = hasTarget ? Math.min(player.score, target) : 0;
     const course = lane.querySelector('.race-course');
@@ -523,7 +641,7 @@ function renderRaceBoard({ phase, players, playerId, target }) {
   for (const lane of lanes.values()) lane.remove();
 }
 
-// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01
+// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-PICTURE-RACE-01
 function renderState(s) {
   const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
   activeRaceId = s.raceId ?? null;
@@ -537,6 +655,8 @@ function renderState(s) {
   const setup = $('setup');
   if (s.phase === 'lobby') {
     if (returningToLobby) resetRaceView();
+    lobbyPlayerCount = s.players.length;
+    if (selectedMode === 'picture') updatePictureSetup();
     setup.classList.toggle('hidden', !isHost);
     if (isHost) {
       banner.textContent = "You're the host. Start when everyone is ready.";
@@ -544,6 +664,7 @@ function renderState(s) {
       const hostName = s.players.find(({ id }) => id === s.hostId)?.name ?? 'the host';
       banner.textContent = `Waiting for ${hostName} to start the race.`;
     }
+    if (s.notice) banner.textContent = s.notice;
     if (returningToLobby) (isHost ? $('raceMode') : banner).focus();
     return;
   }
@@ -559,11 +680,204 @@ function renderState(s) {
     clearInterval(reviewTimer);
     $('exercise').classList.add('hidden');
     const winner = s.players[0];
-    banner.textContent = `${winner.name} wins ${s.lengthLabel} with ${winner.score} points!`;
+    if (s.mode === 'picture') {
+      const leavingReview = Boolean(pictureRound);
+      clearPictureRound();
+      if (s.players.length === 1) {
+        banner.textContent = `${winner.name} scored ${winner.score} out of ${s.target} in Picture Description.`;
+      } else {
+        banner.textContent = winner.score === s.players[1].score
+          ? `Picture Description ends in a tie at ${winner.score} points each.`
+          : `${winner.name} wins Picture Description with ${winner.score} points!`;
+      }
+      if (leavingReview) banner.focus();
+    } else {
+      banner.textContent = `${winner.name} wins ${s.lengthLabel} with ${winner.score} points!`;
+    }
     return;
   }
-  banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
+  if (s.mode === 'picture') {
+    banner.textContent = s.spectator ? 'Watching Picture Description. You can play in the next race.' : 'Picture Description';
+  } else {
+    banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
+  }
 }
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01, REQ-RACE-END-01
+function clearPictureRound() {
+  clearInterval(pictureTimer);
+  pictureRound = undefined;
+  $('pictureExercise').hidden = true;
+}
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01
+function setPictureClock(ms, remainingLabel, endLabel, onElapsed) {
+  clearInterval(pictureTimer);
+  const timer = $('pictureTimer');
+  timer.hidden = ms === null;
+  if (timer.hidden) {
+    timer.textContent = '';
+    return;
+  }
+  const deadline = performance.now() + ms;
+  const update = () => {
+    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    const label = seconds ? `${seconds} s ${remainingLabel}` : endLabel;
+    if (timer.textContent !== label) timer.textContent = label;
+    if (!seconds) {
+      clearInterval(pictureTimer);
+      onElapsed?.();
+    }
+  };
+  pictureTimer = setInterval(update, 100);
+  update();
+}
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01, REQ-PICTURE-REVIEW-01
+function renderPictureRound(message) {
+  pictureRound = message;
+  hideRaceBriefing();
+  $('setup').classList.add('hidden');
+  $('pictureExercise').hidden = false;
+  const heading = $('pictureProgress');
+  heading.textContent = `Picture ${message.index + 1} of ${message.total}`;
+  $('roundPicture').src = message.image;
+  $('pictureCredit').hidden = true;
+  $('pictureStatus').hidden = true;
+  $('pictureReview').hidden = true;
+  $('pictureTask').hidden = false;
+  $('pictureAnswerForm').hidden = true;
+  const answer = $('pictureAnswer');
+  answer.value = '';
+  answer.maxLength = message.maxLength;
+  answer.readOnly = true;
+
+  const previewMs = Number.isFinite(message.previewMs) ? message.previewMs : 0;
+  const writingMs = Number.isFinite(message.writingMs) ? message.writingMs : 60_000;
+  if (previewMs <= 0) {
+    renderPictureWriting(writingMs);
+    return;
+  }
+
+  const writingDeadline = performance.now() + previewMs + writingMs;
+  setPictureClock(previewMs, 'until writing starts', 'Start writing', () => {
+    if (pictureRound === message && $('pictureAnswerForm').hidden) {
+      renderPictureWriting(Math.max(0, writingDeadline - performance.now()));
+    }
+  });
+  heading.focus({ preventScroll: true });
+}
+
+// REQ-PICTURE-RACE-01
+function renderPictureWriting(writingMs) {
+  const form = $('pictureAnswerForm');
+  const opening = form.hidden;
+  form.hidden = false;
+  const answer = $('pictureAnswer');
+  answer.readOnly = false;
+  $('pictureSubmit').hidden = false;
+  $('pictureSubmit').disabled = false;
+  setPictureClock(writingMs, 'to write', 'Time is up');
+  if (opening) answer.focus({ preventScroll: true });
+}
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01
+function showPictureWait(stage) {
+  const grading = stage === 'grading';
+  $('pictureAnswer').readOnly = true;
+  $('pictureSubmit').hidden = true;
+  const status = $('pictureStatus');
+  status.hidden = false;
+  status.textContent = grading ? 'Grading…' : 'Submitted. Waiting for the other player.';
+  if (grading) setPictureClock(null);
+}
+
+// REQ-PICTURE-ASSET-01, REQ-PICTURE-GRADE-01, REQ-PICTURE-REVIEW-01
+function renderPictureReview({ answer, grade, reviewMs, final, title, artist, source }) {
+  $('pictureTask').hidden = true;
+  $('pictureAnswerForm').hidden = false;
+  $('pictureAnswer').value = answer;
+  $('pictureAnswer').readOnly = true;
+  $('pictureSubmit').hidden = true;
+  $('pictureStatus').hidden = true;
+  $('pictureReview').hidden = false;
+  $('pictureCredit').hidden = false;
+  const link = $('pictureSource');
+  link.textContent = `${title} by ${artist}`;
+  link.href = source;
+
+  const score = $('pictureGrade');
+  score.textContent = grade ? `Score ${grade.score} / ${pictureRound.maxPoints}` : 'No points awarded this round';
+  const breakdown = $('pictureBreakdown');
+  breakdown.hidden = !grade;
+  const grammar = $('pictureGrammar');
+  grammar.hidden = !grade;
+  const wording = $('pictureWording');
+  wording.hidden = !grade?.wordingTip;
+  $('pictureMissing').hidden = !grade?.missing.length;
+  if (grade) {
+    breakdown.textContent = `Details ${grade.details}/6 · Grammar ${grade.grammar}/2 · Wording ${grade.wording}/2`;
+    const rewrites = grade.grammarCorrections ?? [];
+    const corrections = $('pictureGrammarCorrections');
+    corrections.hidden = rewrites.length === 0;
+    corrections.replaceChildren(...rewrites.map(({ original, replacement }) => {
+      const item = document.createElement('li');
+      const before = document.createElement('q');
+      before.textContent = original;
+      const after = document.createElement('strong');
+      after.textContent = replacement;
+      item.append(before, ' → ', after);
+      return item;
+    }));
+    const grammarTip = $('pictureGrammarTip');
+    grammarTip.hidden = !corrections.hidden;
+    grammarTip.textContent = grade.grammarTip;
+    wording.textContent = grade.wordingTip ? `Wording · ${grade.wordingTip}` : '';
+    const items = grade.missing.map((fact) => {
+      const item = document.createElement('li');
+      item.textContent = fact;
+      return item;
+    });
+    $('pictureMissingList').replaceChildren(...items);
+  } else {
+    $('pictureStatus').hidden = false;
+    $('pictureStatus').textContent = 'Ollama couldn’t finish grading. This picture was skipped.';
+  }
+
+  const ready = $('pictureReady');
+  ready.disabled = false;
+  ready.textContent = final ? 'Ready for results' : 'Ready for next picture';
+  setPictureClock(reviewMs, 'to review', 'Review complete');
+  score.focus({ preventScroll: true });
+}
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01, REQ-RACE-END-01
+function sendPictureAction(type, answer) {
+  if (!pictureRound || ws.readyState !== WebSocket.OPEN) return;
+  const { raceId, index } = pictureRound;
+  ws.send(JSON.stringify({ type, raceId, index, answer }));
+}
+
+// REQ-PICTURE-RACE-01
+$('pictureAnswer').oninput = (event) => sendPictureAction('picture-draft', event.currentTarget.value);
+
+// REQ-PICTURE-RACE-01
+$('pictureAnswerForm').onsubmit = (event) => {
+  event.preventDefault();
+  const answer = $('pictureAnswer');
+  if (answer.readOnly || $('pictureSubmit').disabled) return;
+  $('pictureSubmit').disabled = true;
+  sendPictureAction('picture-submit', answer.value);
+};
+
+// REQ-PICTURE-REVIEW-01
+$('pictureReady').onclick = () => {
+  const ready = $('pictureReady');
+  if (ready.disabled) return;
+  ready.disabled = true;
+  ready.textContent = 'Ready';
+  sendPictureAction('picture-ready');
+};
 
 // REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SCORE-02
 function renderPassage(message) {

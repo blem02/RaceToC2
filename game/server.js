@@ -3,13 +3,18 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+// REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01, REQ-PICTURE-GRADE-01
+const { createPictureRace, pictures, PICTURE_POINTS } = require('./picture-race');
+const { checkPictureGrader } = require('./picture-grader');
 
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
-// REQ-UI-PREVIEW-01
+// REQ-UI-PREVIEW-01, REQ-PICTURE-ASSET-01
+const pictureImages = pictures.map(({ image }) => image);
 const gameAssets = new Map([
   ['/assets/game.css', 'text/css; charset=utf-8'],
   ['/assets/reading-spiral.png', 'image/png'],
+  ...pictureImages.map((image) => [image, 'image/jpeg']),
 ]);
 // REQ-SESSION-01
 const ANIMAL_NAMES = [
@@ -150,6 +155,8 @@ let startDeadline = null;
 let raceId = 0;
 // REQ-PASSAGE-01
 let raceTexts = null;
+// REQ-PICTURE-RACE-01
+let pictureRace = null;
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -160,28 +167,32 @@ function getHostId() {
   return players.values().next().value?.id ?? null;
 }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01
-function broadcastState() {
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01
+function broadcastState(notice) {
   const format = RACE_LENGTHS.get(raceLength);
   const state = {
     type: 'state',
     phase,
+    mode: pictureRace ? 'picture' : 'race',
     raceId: phase === 'lobby' ? null : raceId,
     hostId: getHostId(),
-    target: format?.target ?? null,
+    target: pictureRace ? pictures.length * PICTURE_POINTS : format?.target ?? null,
     difficulty,
     lengthLabel: format?.label ?? null,
     startsInMs: startDeadline === null ? null : Math.max(0, Math.ceil(startDeadline - performance.now())),
+    pictureImages: pictureRace && phase === 'starting' ? pictureImages : undefined,
+    notice,
     players: finalScores ?? scoreboard()
   };
   for (const [ws, player] of players) {
-    send(ws, { ...state, playerId: player.id });
+    send(ws, { ...state, playerId: player.id, spectator: pictureRace ? !pictureRace.hasPlayer(player.id) : undefined });
   }
 }
 
-// REQ-BOARD-01
+// REQ-BOARD-01, REQ-PICTURE-RACE-01
 function scoreboard() {
   return [...players.values()]
+    .filter(({ id }) => !pictureRace || pictureRace.hasPlayer(id))
     .map(({ id, name, score }) => ({ id, name, score }))
     .sort((a, b) => b.score - a.score);
 }
@@ -208,6 +219,40 @@ function startGame(ws, length, level) {
   }
   raceLength = length;
   difficulty = level;
+  startCountdown();
+}
+
+// REQ-PICTURE-RACE-01, REQ-PICTURE-GRADE-01, REQ-START-01, REQ-RACE-END-01
+function startPictureGame(ws) {
+  if (players.size > 2) {
+    send(ws, { type: 'start-error', message: 'Picture Description supports up to two players.' });
+    return;
+  }
+  raceId++;
+  const startingRace = createPictureRace({
+    raceId,
+    entrants: [...players],
+    send,
+    broadcast: broadcastState,
+    finish: () => {
+      finishGame();
+      broadcastState();
+    }
+  });
+  pictureRace = startingRace;
+  phase = 'starting';
+  broadcastState();
+  checkPictureGrader().then(() => {
+    if (pictureRace === startingRace && phase === 'starting') beginRace();
+  }, () => {
+    if (pictureRace !== startingRace || phase !== 'starting') return;
+    resetLobby();
+    broadcastState('Ollama could not load the grading model. Make sure Ollama is running and the configured model is installed.');
+  });
+}
+
+// REQ-START-01, REQ-RACE-END-01
+function startCountdown() {
   raceId++;
   phase = 'starting';
   startDeadline = performance.now() + START_COUNTDOWN_MS;
@@ -215,27 +260,30 @@ function startGame(ws, length, level) {
   broadcastState();
 }
 
-// REQ-START-01, REQ-PASSAGE-01
+// REQ-START-01, REQ-PASSAGE-01, REQ-PICTURE-RACE-01
 function beginRace() {
   startTimer = undefined;
   startDeadline = null;
   phase = 'running';
   for (const [ws, player] of players) {
     resetPlayer(player);
-    sendPassage(ws, player);
+    if (!pictureRace) sendPassage(ws, player);
   }
+  pictureRace?.start();
   broadcastState();
 }
 
-// REQ-SCORE-01, REQ-BOARD-01
+// REQ-SCORE-01, REQ-BOARD-01, REQ-PICTURE-RACE-01
 function finishGame() {
   finalScores = scoreboard();
   phase = 'finished';
 }
 
-// REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01
+// REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01, REQ-PICTURE-RACE-01
 function resetLobby() {
   clearTimeout(startTimer);
+  pictureRace?.cancel();
+  pictureRace = null;
   startTimer = undefined;
   startDeadline = null;
   phase = 'lobby';
@@ -249,7 +297,7 @@ function resetLobby() {
 // ---------------------------------------------------------------
 // HTTP + WebSocket
 // ---------------------------------------------------------------
-// REQ-HOST-01, REQ-UI-PREVIEW-01
+// REQ-HOST-01, REQ-UI-PREVIEW-01, REQ-PICTURE-ASSET-01
 const server = http.createServer((req, res) => {
   const assetPath = req.url.split('?')[0];
   const assetType = gameAssets.get(assetPath);
@@ -257,7 +305,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(path.join(__dirname, filename), (err, data) => {
     if (err) { res.writeHead(500); return res.end('Internal server error'); }
     const headers = { 'Content-Type': assetType ?? 'text/html; charset=utf-8' };
-    if (assetType) headers['Cache-Control'] = 'no-store';
+    if (assetType) headers['Cache-Control'] = pictureImages.includes(assetPath) ? 'public, max-age=3600' : 'no-store';
     res.writeHead(200, headers);
     res.end(data);
   });
@@ -273,7 +321,7 @@ wss.on('connection', (ws) => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
-    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01
+    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
       const name = String(msg.name || '').trim().slice(0, 20)
@@ -281,7 +329,7 @@ wss.on('connection', (ws) => {
       const player = { id: nextPlayerId++, name };
       resetPlayer(player);
       players.set(ws, player);
-      if (phase === 'running') sendPassage(ws, player);
+      if (phase === 'running' && !pictureRace) sendPassage(ws, player);
       broadcastState();
       return;
     }
@@ -290,22 +338,30 @@ wss.on('connection', (ws) => {
     const player = players.get(ws);
     if (!player) return;
 
-    // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01
+    // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-PICTURE-RACE-01
     if (msg.type === 'start') {
-      if (phase === 'lobby' && player.id === getHostId() && msg.mode === 'race' && RACE_LENGTHS.has(msg.length)
-        && TASK_FOLDERS.has(msg.difficulty)) {
+      if (phase !== 'lobby' || player.id !== getHostId()) return;
+      if (msg.mode === 'picture') {
+        startPictureGame(ws);
+      } else if (msg.mode === 'race' && RACE_LENGTHS.has(msg.length) && TASK_FOLDERS.has(msg.difficulty)) {
         startGame(ws, msg.length, msg.difficulty);
       }
       return;
     }
 
-    // REQ-RACE-END-01, REQ-LOBBY-HOST-01
+    // REQ-RACE-END-01, REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01
     if (msg.type === 'end-race') {
       if (phase !== 'lobby' && msg.raceId === raceId && player.id === getHostId()
         && msg.confirmation === 'end race') {
         resetLobby();
         broadcastState();
       }
+      return;
+    }
+
+    // REQ-PICTURE-RACE-01, REQ-PICTURE-REVIEW-01, REQ-RACE-END-01
+    if (pictureRace) {
+      if (phase === 'running') pictureRace.handle(ws, player.id, msg);
       return;
     }
 
@@ -351,10 +407,17 @@ wss.on('connection', (ws) => {
     }
   });
 
-  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01, REQ-PICTURE-RACE-01
   ws.on('close', () => {
+    const departing = players.get(ws);
     players.delete(ws);
-    if (players.size === 0) resetLobby();
+    if (players.size === 0) {
+      resetLobby();
+    } else if (phase !== 'finished' && pictureRace?.hasPlayer(departing?.id)) {
+      resetLobby();
+      broadcastState('Picture Description ended because a player disconnected.');
+      return;
+    }
     broadcastState();
   });
 });

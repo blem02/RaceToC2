@@ -1,0 +1,44 @@
+[
+  {
+    "image": "/assets/pictures/the-railway.jpg",
+    "title": "The Railway",
+    "artist": "Édouard Manet",
+    "source": "https://www.nga.gov/artworks/43624-railway",
+    "facts": [
+      "A woman sits on the left, facing the viewer.",
+      "The seated woman holds an open book.",
+      "A small dog rests in the woman's lap.",
+      "A girl has her back to the viewer and faces the iron railing.",
+      "The girl's light dress has a large blue bow or sash.",
+      "Steam or a pale cloud rises behind the railing."
+    ]
+  },
+  {
+    "image": "/assets/pictures/the-flirt.jpg",
+    "title": "The Flirt",
+    "artist": "Winslow Homer",
+    "source": "https://www.nga.gov/artworks/164928-flirt",
+    "facts": [
+      "Several people ride in a small sailboat.",
+      "The boat tilts to the left.",
+      "The sea is choppy or foamy around the boat.",
+      "A large pale sail fills much of the left side.",
+      "A person near the stern sits with bare feet visible.",
+      "The word Flirt is painted on the stern, the back of the boat."
+    ]
+  },
+  {
+    "image": "/assets/pictures/the-coming-storm.jpg",
+    "title": "The Coming Storm",
+    "artist": "Winslow Homer",
+    "source": "https://www.nga.gov/artworks/55578-coming-storm",
+    "facts": [
+      "Dark clouds dominate the sky.",
+      "The bay or body of water is blue or turquoise.",
+      "Low headlands frame the water on both sides.",
+      "Dark rocks line the near shore on the right.",
+      "A slender, leaning tree stands on the right-hand headland.",
+      "A small ship is visible in the distance near the horizon."
+    ]
+  }
+]
