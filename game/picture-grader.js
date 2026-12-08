@@ -1,6 +1,9 @@
 // REQ-PICTURE-GRADE-01
 const ollamaUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
 const model = process.env.OLLAMA_MODEL || 'qwen3:4b';
+const configuredTimeout = Number(process.env.OLLAMA_GRADING_TIMEOUT_MS);
+const gradingTimeoutMs = Number.isInteger(configuredTimeout) && configuredTimeout > 0
+  && configuredTimeout <= 2_147_483_647 ? configuredTimeout : 240_000;
 const languageScore = { type: 'integer', minimum: 0, maximum: 2 };
 const detailStatuses = ['missing', 'contradicted', 'supported'];
 const detailKeys = ['1', '2', '3', '4', '5', '6'];
@@ -148,13 +151,20 @@ async function gradePicture(answer, facts, signal) {
     { role: 'user', content: JSON.stringify({ checklist: facts.map((fact, index) => ({ id: index + 1, fact })), answer }) }
   ];
   for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    const timeout = AbortSignal.timeout(gradingTimeoutMs);
+    const requestSignal = AbortSignal.any([signal, timeout]);
     try {
       const { message } = await requestOllama('/api/chat', {
         messages, stream: false, think: false, format: gradeFormat,
         options: { temperature: 0, num_predict: 520 }
-      }, signal);
+      }, requestSignal);
+      requestSignal.throwIfAborted();
       return validateGrade(message?.content, answer, facts);
     } catch (error) {
+      if (timeout.aborted && !signal.aborted) {
+        throw new Error(`Ollama model ${model} exceeded the ${gradingTimeoutMs} ms grading deadline`, { cause: error });
+      }
       if (attempt === 1 || signal.aborted) throw error;
       if (error instanceof InvalidPictureEvidenceError) {
         messages[0].content += `\nReassess detail ${error.detailId}. Its evidence must be copied from the answer, including the student's spelling. If the answer supports the detail, quote the exact words that show it. Otherwise use "missing" or "contradicted" with empty evidence. Check each other evidence quote against the answer and return the full grade.`;

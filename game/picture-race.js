@@ -6,7 +6,6 @@ const PICTURE_POINTS = 10;
 const PREVIEW_MS = 15_000;
 const WRITING_MS = 60_000;
 const MULTIPLAYER_REVIEW_MS = 60_000;
-const GRADING_TIMEOUT_MS = 75_000;
 const MAX_DESCRIPTION_LENGTH = 1000;
 
 // REQ-PICTURE-RACE-01, REQ-PICTURE-ASSET-01, REQ-PICTURE-GRADE-01, REQ-PICTURE-REVIEW-01, REQ-RACE-END-01
@@ -54,24 +53,24 @@ function createPictureRace({ raceId, entrants, send, broadcast, finish }) {
     clearTimeout(current.timer);
     current.phase = 'grading';
     current.grading = new AbortController();
-    const signal = AbortSignal.any([current.grading.signal, AbortSignal.timeout(GRADING_TIMEOUT_MS)]);
     const answers = entrants.map(([, { id }]) => current.entries.get(id).draft.trim());
     for (const [ws] of entrants) {
       send(ws, { type: 'picture-wait', raceId, index: current.index, stage: 'grading' });
     }
 
-    let grades;
+    const grades = [];
     try {
-      grades = await Promise.all(answers.map((answer) => gradePicture(answer, current.picture.facts, signal)));
+      for (const answer of answers) {
+        grades.push(await gradePicture(answer, current.picture.facts, current.grading.signal));
+      }
     } catch (error) {
-      current.grading.abort();
       if (round !== current) return;
       console.warn('Ollama grading failed for a picture round:', error.message);
     }
 
     if (round !== current) return;
     current.grading = null;
-    if (grades) {
+    if (grades.length === answers.length) {
       entrants.forEach(([, player], index) => { player.score += grades[index].score; });
       broadcast();
     }
@@ -86,7 +85,7 @@ function createPictureRace({ raceId, entrants, send, broadcast, finish }) {
         type: 'picture-review', raceId, index: current.index,
         reviewMs: timedReview ? Math.max(0, Math.ceil(current.deadline - performance.now())) : null,
         final: current.index === pictures.length - 1,
-        answer: answers[index], grade: grades?.[index] ?? null, title, artist, source
+        answer: answers[index], grade: grades.length === answers.length ? grades[index] : null, title, artist, source
       });
     });
   }

@@ -33,3 +33,11 @@ You may need to install Zstandard for data decompression first:
    ```
 
 4. From the repository root, run `npm start`. Open [localhost:3000](http://localhost:3000) and choose **Picture Description** in the lobby.
+
+### Grading timeouts
+
+The game sends one grading request at a time. Each request gets up to 240 seconds, including any time Ollama needs to load the model. If the server logs that the model exceeded its grading deadline, restart the game server with a longer limit:
+
+```bash
+OLLAMA_GRADING_TIMEOUT_MS=300000 npm start
+```
