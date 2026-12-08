@@ -1,19 +1,35 @@
-# Run the game in WSL
+# Run the game
 
-**Terminal 1**
+After cloning the repository, open a terminal in its root folder. On Windows, use a WSL terminal. Install Node.js with npm, then run `npm ci` once to install the game's dependencies.
 
-```bash
-OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS=/tmp/prep2c2-ollama/models \
-  /tmp/prep2c2-ollama-runtime/verified/bin/ollama serve
-```
-
-**Terminal 2**
+## Read and Complete
 
 ```bash
-cd /home/x/Prep2C2
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000).
+Open [localhost:3000](http://localhost:3000) and choose **Read and Complete** in the lobby.
 
-With a regular Ollama install, use `ollama serve` and run `ollama pull qwen3:4b` once.
+## Picture Description (AI)
+
+Set up Ollama on the machine that runs the game server. On Windows, install it inside the same WSL distribution. Other players only need a browser.
+
+1. Install Ollama once. For Linux and WSL, use the official installer. [Ollama installation guide](https://docs.ollama.com/linux)
+
+   ```bash
+   curl -fsSL https://ollama.com/install.sh | sh
+   ```
+You may need to install Zstandard for data decompression first:
+   ```bash
+   sudo apt-get install zstd
+   ```
+
+2. Check that Ollama is running with `ollama list`. If it reports a connection error, run `ollama serve` in a separate terminal and leave it open while you play.
+
+3. Download the grading model once.
+
+   ```bash
+   ollama pull qwen3:4b
+   ```
+
+4. From the repository root, run `npm start`. Open [localhost:3000](http://localhost:3000) and choose **Picture Description** in the lobby.
