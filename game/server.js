@@ -29,6 +29,9 @@ const REVIEW_MS_PER_ERROR = 1000;
 const SPRINT_REVIEW_MS_PER_ERROR = 5000;
 const LONG_DISTANCE_REVIEW_BASE_MS = 5000;
 
+// REQ-WORD-RETRY-01
+const ROUNDS_BETWEEN_RETRY = 2;
+
 // REQ-SETUP-01, REQ-SCORE-01, REQ-SCORE-02
 const RACE_LENGTHS = new Map([
   ['sprint', { label: 'Sprint', target: 5 }],
@@ -64,7 +67,21 @@ function shuffle(items) {
   return shuffled;
 }
 
-// REQ-PASSAGE-01, REQ-SCORE-02
+// REQ-PASSAGE-01, REQ-WORD-RETRY-01
+function parseTask(raw, points, file) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw new Error(`Missing task text in ${file}`);
+  }
+  const tokens = parseText(raw.trim());
+  const gaps = tokens.filter((token) => token.answer !== undefined);
+  if (gaps.length !== points) {
+    throw new Error(`A task in ${file} does not have ${points} gaps`);
+  }
+  const text = tokens.map(({ word, prefix, answer, after }) => word ?? prefix + answer + after).join(' ');
+  return { text, tokens, gaps };
+}
+
+// REQ-PASSAGE-01, REQ-SCORE-02, REQ-WORD-RETRY-01
 function loadTaskBanks(length, level) {
   const pointValues = length === 'sprint' ? [1] : [1, 2, 3, 4, 5];
   return new Map(pointValues.map((points) => {
@@ -73,13 +90,17 @@ function loadTaskBanks(length, level) {
     if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
       throw new Error(`Missing ${length} tasks in ${file}`);
     }
-    const bank = rawTasks.map((raw) => {
-      const tokens = parseText(raw);
-      if (tokens.filter((token) => token.answer !== undefined).length !== points) {
-        throw new Error(`A task in ${file} does not have ${points} gaps`);
+    const bank = rawTasks.map((entry) => {
+      if (points > 1) return parseTask(entry, points, file);
+      const task = parseTask(entry?.sentence, points, file);
+      const retry = parseTask(entry.retry, points, file);
+      const word = task.gaps[0].prefix + task.gaps[0].answer;
+      const retryWord = retry.gaps[0].prefix + retry.gaps[0].answer;
+      if (word.toLowerCase() !== retryWord.toLowerCase() || task.text.toLowerCase() === retry.text.toLowerCase()
+        || typeof entry.meaning !== 'string' || !entry.meaning.trim()) {
+        throw new Error(`The task for "${word}" in ${file} needs a different sentence with the same word and a meaning`);
       }
-      const text = tokens.map(({ word, prefix, answer, after }) => word ?? prefix + answer + after).join(' ');
-      return { text, tokens };
+      return { ...task, retry, word, meaning: entry.meaning.trim() };
     });
     return [points, shuffle(bank)];
   }));
@@ -94,7 +115,7 @@ function longDistanceGapCount(score) {
   return 1;
 }
 
-// REQ-PASSAGE-01
+// REQ-PASSAGE-01, REQ-WORD-RETRY-01
 function nextTask(player, points) {
   const bank = player.taskBanks.get(points);
   let available = bank.filter(({ text }) => !player.seenPassages.has(text));
@@ -103,17 +124,21 @@ function nextTask(player, points) {
     available = shuffle(bank);
     player.taskBanks.set(points, available);
   }
-  const task = available.find(({ text }) => text !== player.lastText) ?? available[0];
+  const fresh = available.filter(({ text }) => text !== player.lastText);
+  const task = fresh.find(({ word }) => !player.retryQueue.some((retry) => retry.word === word?.toLowerCase()))
+    ?? fresh[0] ?? available[0];
   player.seenPassages.add(task.text);
-  player.lastText = task.text;
   return task;
 }
 
-// REQ-PASSAGE-01, REQ-SCORE-02
+// REQ-PASSAGE-01, REQ-SCORE-02, REQ-WORD-RETRY-01
 function prepareRound(player) {
   const maxPoints = raceLength === 'long-distance' ? longDistanceGapCount(player.score) : 1;
-  const { tokens } = nextTask(player, maxPoints);
-  player.round = { maxPoints, tokens };
+  const task = player.retryQueue[0]?.index === player.passage
+    ? player.retryQueue.shift().task
+    : nextTask(player, maxPoints);
+  player.lastText = task.text;
+  player.round = { ...task, maxPoints };
 }
 
 // REQ-PASSAGE-01, REQ-SCORE-02, REQ-RACE-END-01
@@ -160,7 +185,7 @@ function getHostId() {
   return players.values().next().value?.id ?? null;
 }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01
 function broadcastState() {
   const format = RACE_LENGTHS.get(raceLength);
   const state = {
@@ -175,7 +200,9 @@ function broadcastState() {
     players: finalScores ?? scoreboard()
   };
   for (const [ws, player] of players) {
-    send(ws, { ...state, playerId: player.id });
+    const personalState = { ...state, playerId: player.id };
+    if (phase === 'finished') personalState.missedWords = [...player.missedWords.values()];
+    send(ws, personalState);
   }
 }
 
@@ -186,12 +213,14 @@ function scoreboard() {
     .sort((a, b) => b.score - a.score);
 }
 
-// REQ-SESSION-01, REQ-PASSAGE-01
+// REQ-SESSION-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01
 function resetPlayer(player) {
   Object.assign(player, {
     score: 0, passage: 0, nextAt: 0,
     taskBanks: new Map(raceTexts),
     seenPassages: new Set(),
+    missedWords: new Map(),
+    retryQueue: [],
     lastText: null,
     round: null
   });
@@ -312,9 +341,9 @@ wss.on('connection', (ws) => {
     // REQ-PASSAGE-02, REQ-RACE-END-01
     if (phase !== 'running' || msg.raceId !== raceId || msg.index !== player.passage) return;
 
-    // REQ-PASSAGE-02
+    // REQ-PASSAGE-02, REQ-WORD-RETRY-01
     if (msg.type === 'submit' && !player.nextAt) {
-      const gaps = player.round.tokens.filter((token) => token.answer !== undefined);
+      const { gaps, retry, word, meaning } = player.round;
       if (!Array.isArray(msg.answers) || msg.answers.length !== gaps.length) return;
       if (!gaps.every((gap, i) => typeof msg.answers[i] === 'string'
         && /^[a-z]*$/i.test(msg.answers[i]) && msg.answers[i].length <= gap.len)) return;
@@ -327,6 +356,15 @@ wss.on('connection', (ws) => {
       const correctCount = results.filter((result) => result.correct).length;
       // REQ-REVIEW-01
       const errorCount = results.length - correctCount;
+      // REQ-WORD-RETRY-01
+      if (errorCount && retry) {
+        const key = word.toLowerCase();
+        if (!player.missedWords.has(key)) {
+          player.missedWords.set(key, { word, meaning });
+          player.retryQueue.push({ index: player.passage + ROUNDS_BETWEEN_RETRY + 1, word: key, task: retry });
+        }
+      }
+      // REQ-REVIEW-01
       const reviewMsPerError = raceLength === 'sprint' ? SPRINT_REVIEW_MS_PER_ERROR : REVIEW_MS_PER_ERROR;
       const baseReviewMs = raceLength === 'long-distance' && errorCount > 0 ? LONG_DISTANCE_REVIEW_BASE_MS : 0;
       const reviewMs = baseReviewMs + errorCount * reviewMsPerError;

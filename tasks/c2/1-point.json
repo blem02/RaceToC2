@@ -1,26 +1,106 @@
 {
   "sprint": [
-    "The spokesperson prevar|icated when pressed for a date, offering three different answers without committing to any of them.",
-    "To obv|iate the need for a second hearing, the judge asked both sides to settle the disputed facts in advance.",
-    "The two clauses are irrec|oncilable because one expressly prohibits what the other requires.",
-    "The revised foreword exc|ises every reference to the dispute, leaving readers unaware that it took place.",
-    "By answering a question about causation with figures that showed only correlation, the witness confl|ated two distinct claims.",
-    "Although the rules never expressly forbade the practice, the board's silence amounted to tac|it approval.",
-    "The minister's equiv|ocation allowed both factions to leave the meeting convinced she had endorsed their opposing proposals.",
-    "The editor expun|ged every reference to the witness from the official record, including the footnotes that named her.",
-    "Rather than address the substance of the complaint, the reply rehearsed the same threadbare plat|itudes about listening and learning.",
-    "The witness's account was inad|missible because the evidence had been obtained without a warrant."
+    {
+      "sentence": "The spokesperson prevar|icated when pressed for a date, offering three different answers without committing to any of them.",
+      "retry": "When asked whether she had authorised the payment, the treasurer prevar|icated by giving vague answers about office procedure.",
+      "meaning": "avoided a direct answer by being evasive"
+    },
+    {
+      "sentence": "To obv|iate the need for a second hearing, the judge asked both sides to settle the disputed facts in advance.",
+      "retry": "If the two teams agree on a single data format, they can obv|iate the need to convert every file by hand.",
+      "meaning": "remove the need for something"
+    },
+    {
+      "sentence": "The two clauses are irrec|oncilable because one expressly prohibits what the other requires.",
+      "retry": "Their accounts of the meeting were irrec|oncilable: one put the vote before lunch and the other insisted it took place that evening.",
+      "meaning": "impossible to bring into agreement"
+    },
+    {
+      "sentence": "The revised foreword exc|ises every reference to the dispute, leaving readers unaware that it took place.",
+      "retry": "The restored edition includes a chapter that the abridged version exc|ises completely.",
+      "meaning": "cuts something out of a larger work"
+    },
+    {
+      "sentence": "By answering a question about causation with figures that showed only correlation, the witness confl|ated two distinct claims.",
+      "retry": "The survey confl|ated dissatisfaction with the service and opposition to the policy by treating them as one response.",
+      "meaning": "treated different things as if they were the same"
+    },
+    {
+      "sentence": "Although the rules never expressly forbade the practice, the board's silence amounted to tac|it approval.",
+      "retry": "With the landlord’s tac|it consent, the tenants used the empty courtyard for their weekly market.",
+      "meaning": "understood from actions or silence without being stated openly"
+    },
+    {
+      "sentence": "The minister's equiv|ocation allowed both factions to leave the meeting convinced she had endorsed their opposing proposals.",
+      "retry": "The director’s equiv|ocation over whether the branch would close left staff unable to plan for the following year.",
+      "meaning": "the use of deliberately unclear language to avoid a firm answer"
+    },
+    {
+      "sentence": "The editor expun|ged every reference to the witness from the official record, including the footnotes that named her.",
+      "retry": "After the conviction was overturned, the court expun|ged it from her record.",
+      "meaning": "removed something completely from a written record"
+    },
+    {
+      "sentence": "Rather than address the substance of the complaint, the reply rehearsed the same threadbare plat|itudes about listening and learning.",
+      "retry": "The management seminar offered plat|itudes about teamwork that everyone had heard a dozen times before.",
+      "meaning": "overused remarks that sound wise but say little"
+    },
+    {
+      "sentence": "The witness's account was inad|missible because the evidence had been obtained without a warrant.",
+      "retry": "The judge ruled the anonymous letter inad|missible as evidence, so the jury never saw it.",
+      "meaning": "barred from being used as evidence in court"
+    }
   ],
   "long-distance": [
-    "Her apology sounded perfunc|tory, as though some rule obliged her to make it.",
-    "The chair refused to countenance a proced|ural change halfway through the vote.",
-    "The witness's ost|ensibly neutral account omitted the most damaging detail.",
-    "The panel was ch|ary of drawing firm conclusions from such fragmentary evidence.",
-    "His praise was so ful|some that several colleagues suspected he wanted a favour.",
-    "The solicitor reviewed the excul|patory footage, which placed her client across town at the time of the incident.",
-    "The witness reca|nted his earlier claim after reading the time-stamped messages.",
-    "The cheery music seemed incon|gruous during a scene in which the characters were attending a funeral.",
-    "The equiv|ocal endorsement left readers unsure whether the board supported the proposal.",
-    "Her propensity for digr|ession turned a brief introduction into a history of the entire project."
+    {
+      "sentence": "Her apology sounded perfunc|tory, as though some rule obliged her to make it.",
+      "retry": "The guard gave the bags a perfunc|tory glance and waved everyone through without opening any of them.",
+      "meaning": "done out of duty with little care or attention"
+    },
+    {
+      "sentence": "The chair refused to countenance a proced|ural change halfway through the vote.",
+      "retry": "The committee published a proced|ural guide showing how to file an appeal and which forms to submit.",
+      "meaning": "relating to the established steps for doing something"
+    },
+    {
+      "sentence": "The witness's ost|ensibly neutral account omitted the most damaging detail.",
+      "retry": "The company bought the land ost|ensibly for a public park, although its internal plans showed a private car park.",
+      "meaning": "apparently or according to the stated explanation"
+    },
+    {
+      "sentence": "The panel was ch|ary of drawing firm conclusions from such fragmentary evidence.",
+      "retry": "Having lost money on a similar scheme, she was ch|ary of lending to the new company.",
+      "meaning": "cautious or reluctant because of possible risk"
+    },
+    {
+      "sentence": "His praise was so ful|some that several colleagues suspected he wanted a favour.",
+      "retry": "His ful|some compliments to the director were so excessive that the rest of the table fell silent.",
+      "meaning": "so lavish or excessive that it can seem insincere"
+    },
+    {
+      "sentence": "The solicitor reviewed the excul|patory footage, which placed her client across town at the time of the incident.",
+      "retry": "The defence produced an excul|patory receipt showing that the accused was in another city when the alarm went off.",
+      "meaning": "tending to show that someone is free from blame or guilt"
+    },
+    {
+      "sentence": "The witness reca|nted his earlier claim after reading the time-stamped messages.",
+      "retry": "When confronted with the original documents, the former employee reca|nted his allegation.",
+      "meaning": "publicly took back a claim or belief previously expressed"
+    },
+    {
+      "sentence": "The cheery music seemed incon|gruous during a scene in which the characters were attending a funeral.",
+      "retry": "A glittering chandelier looked incon|gruous in the otherwise bare concrete workshop.",
+      "meaning": "out of place because it does not fit its surroundings"
+    },
+    {
+      "sentence": "The equiv|ocal endorsement left readers unsure whether the board supported the proposal.",
+      "retry": "The mayor gave an equiv|ocal answer that each side took as a promise to support its own position.",
+      "meaning": "open to several interpretations and lacking a clear commitment"
+    },
+    {
+      "sentence": "Her propensity for digr|ession turned a brief introduction into a history of the entire project.",
+      "retry": "A long digr|ession about the author’s childhood interrupted the discussion of the novel’s ending.",
+      "meaning": "a departure from the main topic of a speech or piece of writing"
+    }
   ]
 }

@@ -1,26 +1,106 @@
 {
   "sprint": [
-    "We borrowed an umb|rella from the hotel when it started to rain.",
-    "The technician repa|ired my laptop by replacing its faulty keyboard.",
-    "Passengers were asked to fast|en their seat belts before the plane took off.",
-    "The website lets you comp|are the prices of several hotels on one page.",
-    "Her driving instructor advi|sed her to practise parking on a quiet street.",
-    "The museum has a separate entr|ance for visitors who have already bought tickets.",
-    "If the parcel arrives while I am out, please lea|ve it with my neighbour.",
-    "The shop agreed to ref|und the full price when I returned the faulty lamp.",
-    "We asked the waiter to recom|mend a local dish because we had never eaten there before.",
-    "The volunteers coll|ected rubbish along the river and filled twelve bags by lunchtime."
+    {
+      "sentence": "We borrowed an umb|rella from the hotel when it started to rain.",
+      "retry": "I forgot my umb|rella, so my coat was soaked by the time I reached the bus stop.",
+      "meaning": "a cover you hold over your head to stay dry in the rain"
+    },
+    {
+      "sentence": "The technician repa|ired my laptop by replacing its faulty keyboard.",
+      "retry": "Our neighbour repa|ired the broken gate so it would close again.",
+      "meaning": "fixed something that was broken or damaged"
+    },
+    {
+      "sentence": "Passengers were asked to fast|en their seat belts before the plane took off.",
+      "retry": "Check that you can fast|en the strap before you put on the helmet.",
+      "meaning": "close or secure something so it stays in place"
+    },
+    {
+      "sentence": "The website lets you comp|are the prices of several hotels on one page.",
+      "retry": "Before choosing a phone, comp|are the battery life of the two models.",
+      "meaning": "look at things together to see how they are alike or different"
+    },
+    {
+      "sentence": "Her driving instructor advi|sed her to practise parking on a quiet street.",
+      "retry": "The pharmacist advi|sed me to take the tablets with food.",
+      "meaning": "told someone what they thought was best to do"
+    },
+    {
+      "sentence": "The museum has a separate entr|ance for visitors who have already bought tickets.",
+      "retry": "We waited outside the main entr|ance until the theatre opened.",
+      "meaning": "a way into a building or place"
+    },
+    {
+      "sentence": "If the parcel arrives while I am out, please lea|ve it with my neighbour.",
+      "retry": "When you check out, please lea|ve the room key on the desk.",
+      "meaning": "put or keep something somewhere when you go away"
+    },
+    {
+      "sentence": "The shop agreed to ref|und the full price when I returned the faulty lamp.",
+      "retry": "The organisers promised to ref|und the ticket price after cancelling the concert.",
+      "meaning": "give back money that someone paid"
+    },
+    {
+      "sentence": "We asked the waiter to recom|mend a local dish because we had never eaten there before.",
+      "retry": "Could you recom|mend a good book for an eleven-year-old?",
+      "meaning": "suggest something you think would be a good choice"
+    },
+    {
+      "sentence": "The volunteers coll|ected rubbish along the river and filled twelve bags by lunchtime.",
+      "retry": "The librarian coll|ected the borrowed books from every classroom at the end of term.",
+      "meaning": "gathered things from several people or places"
+    }
   ],
   "long-distance": [
-    "The café offers a dis|count to customers who bring their own cup.",
-    "We post|poned the picnic because heavy rain was expected.",
-    "Please keep your rec|eipt in case you need to return the jacket.",
-    "The council repl|aced the broken lights along the footpath.",
-    "The coach encour|aged everyone to try a different position.",
-    "The dentist confi|rmed our appointment by text the day before.",
-    "Mia bought a reli|able alarm clock after her phone failed to wake her twice.",
-    "The club lends basic equip|ment to anyone who wants to try the sport.",
-    "We wrapped the glasses carefully to pre|vent them from breaking on the journey.",
-    "The receptionist asked us to wait in the corr|idor while she checked the room number."
+    {
+      "sentence": "The café offers a dis|count to customers who bring their own cup.",
+      "retry": "Students get a dis|count on train fares when they show their student card.",
+      "meaning": "a reduction in the usual price"
+    },
+    {
+      "sentence": "We post|poned the picnic because heavy rain was expected.",
+      "retry": "They post|poned the match until Friday because the pitch was flooded.",
+      "meaning": "moved a planned event to a later time"
+    },
+    {
+      "sentence": "Please keep your rec|eipt in case you need to return the jacket.",
+      "retry": "The cashier handed me a rec|eipt showing how much I had paid.",
+      "meaning": "a document that shows you paid for something"
+    },
+    {
+      "sentence": "The council repl|aced the broken lights along the footpath.",
+      "retry": "We repl|aced the old fridge with a model that uses less electricity.",
+      "meaning": "put a new thing in place of another"
+    },
+    {
+      "sentence": "The coach encour|aged everyone to try a different position.",
+      "retry": "My teacher encour|aged me to enter the competition even though I was nervous.",
+      "meaning": "gave someone confidence or support to do something"
+    },
+    {
+      "sentence": "The dentist confi|rmed our appointment by text the day before.",
+      "retry": "The hotel confi|rmed our booking in an email that included the dates of our stay.",
+      "meaning": "said that something was definite or agreed"
+    },
+    {
+      "sentence": "Mia bought a reli|able alarm clock after her phone failed to wake her twice.",
+      "retry": "We need a reli|able car that will start every morning, even in cold weather.",
+      "meaning": "able to be trusted to work or do what is expected"
+    },
+    {
+      "sentence": "The club lends basic equip|ment to anyone who wants to try the sport.",
+      "retry": "The photographers packed their cameras, tripods and other equip|ment before the trip.",
+      "meaning": "the tools or items needed for a particular activity"
+    },
+    {
+      "sentence": "We wrapped the glasses carefully to pre|vent them from breaking on the journey.",
+      "retry": "The low fence helps pre|vent dogs from running into the road.",
+      "meaning": "stop something from happening"
+    },
+    {
+      "sentence": "The receptionist asked us to wait in the corr|idor while she checked the room number.",
+      "retry": "The science labs are at the far end of the corr|idor, past the classrooms.",
+      "meaning": "a passage inside a building that connects rooms"
+    }
   ]
 }

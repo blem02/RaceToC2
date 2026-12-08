@@ -53,7 +53,7 @@ async function startServer(t) {
 // REQ-HOST-01, REQ-SESSION-01, REQ-RACE-END-01
 async function connectPlayer(t, address) {
   const socket = new WebSocket(address.replace(/^http:/, 'ws:'));
-  const messages = on(socket, 'message', { signal: AbortSignal.timeout(15000) });
+  const messages = on(socket, 'message', { signal: AbortSignal.timeout(30000) });
   t.after(async () => {
     socket.terminate();
     await messages.return();
@@ -199,7 +199,7 @@ test('the countdown explains the selected race format and clears when the race s
   }
 });
 
-// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01
+// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01
 test('the host sees the end-race confirmation and returns to a fresh setup', () => {
   const elements = {
     banner: lobbyElement(),
@@ -211,6 +211,8 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
     raceBriefing: lobbyElement('hidden'),
     passage: { replaceChildren() {} },
     review: { replaceChildren() {} },
+    wordReview: { hidden: false },
+    wordReviewList: { replaceChildren() { this.cleared = true; } },
     endRaceDialog: {
       showModal() { this.open = true; },
       close() { this.open = false; }
@@ -245,6 +247,46 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
   assert.equal(elements.raceMode['aria-expanded'], 'false');
   assert.equal(elements.startRace.hidden, true);
   assert.equal(elements.startRace.disabled, false);
+  assert.equal(elements.wordReview.hidden, true);
+  assert.equal(elements.wordReviewList.cleared, true);
+});
+
+// REQ-CI-01, REQ-WORD-RETRY-01
+test('final standings show one personal list of words and meanings', () => {
+  const elements = {
+    banner: lobbyElement(),
+    setup: lobbyElement('hidden'),
+    exercise: lobbyElement(),
+    raceBriefing: lobbyElement('hidden'),
+    wordReview: { hidden: true },
+    wordReviewList: {
+      replaceChildren() { this.children = []; },
+      append(...children) { this.children.push(...children); }
+    }
+  };
+  const { renderState } = loadGameView(elements, {
+    clearInterval() {},
+    document: { createElement: (tag) => ({ tag }) }
+  });
+  const finished = { phase: 'finished', players: [{ name: 'Racer', score: 5 }], lengthLabel: 'Sprint' };
+  renderState({
+    ...finished,
+    missedWords: [
+      { word: 'refund', meaning: 'give back money that someone paid' },
+      { word: 'compare', meaning: 'look at things to see how they differ' }
+    ]
+  });
+  assert.equal(elements.wordReview.hidden, false);
+  assert.equal(elements.wordReviewEmpty.hidden, true);
+  assert.deepEqual(elements.wordReviewList.children, [
+    { tag: 'dt', textContent: 'refund' },
+    { tag: 'dd', textContent: 'give back money that someone paid' },
+    { tag: 'dt', textContent: 'compare' },
+    { tag: 'dd', textContent: 'look at things to see how they differ' }
+  ]);
+  renderState({ ...finished, missedWords: [] });
+  assert.equal(elements.wordReviewList.hidden, true);
+  assert.equal(elements.wordReviewEmpty.hidden, false);
 });
 
 // REQ-CI-01, REQ-ENTRY-01
@@ -392,9 +434,47 @@ test('only the host can end a countdown or race and start again with the same pl
   assert.equal(third.difficulty, 'C2');
 });
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01,
-// REQ-PASSAGE-02, REQ-SCORE-01, REQ-REVIEW-01, REQ-BOARD-01, REQ-CI-01, REQ-RACE-END-01
-test('Sprint continues past five rounds after a miss and duplicate submissions score once', { timeout: 15000 }, async (t) => {
+// REQ-PASSAGE-01, REQ-WORD-RETRY-01
+function maskedSentence(text) {
+  return text.replace(/\|[a-z]+/gi, '|');
+}
+
+// REQ-PASSAGE-01
+function visiblePassage({ tokens }) {
+  return tokens.map(({ word, prefix, after }) => word ?? prefix + '|' + after).join(' ');
+}
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01
+test('all one-point banks pair each sentence with a new context and a meaning', () => {
+  for (const level of ['b2', 'c2']) {
+    const banks = require(`../tasks/${level}/1-point.json`);
+    for (const length of ['sprint', 'long-distance']) {
+      const bank = banks[length];
+      assert.ok(Array.isArray(bank) && bank.length > 0, `Missing ${level} ${length} bank`);
+      for (const [index, { sentence, retry, meaning }] of bank.entries()) {
+        const label = `${level} ${length}, entry ${index + 1}`;
+        for (const prompt of [sentence, retry]) {
+          assert.equal(typeof prompt, 'string', label);
+          assert.equal(prompt.split('|').length, 2, `Expected exactly one gap in ${label}`);
+          assert.match(prompt, /[a-z]+\|[a-z]+/i, label);
+        }
+        const word = sentence.match(/[a-z]+\|[a-z]+/i)[0].replace('|', '').toLowerCase();
+        const retryWord = retry.match(/[a-z]+\|[a-z]+/i)[0].replace('|', '').toLowerCase();
+        assert.equal(retryWord, word, `Retry must test the same word in ${label}`);
+        assert.notEqual(
+          retry.replace('|', '').trim().toLowerCase().replace(/\s+/g, ' '),
+          sentence.replace('|', '').trim().toLowerCase().replace(/\s+/g, ' '),
+          `Retry must use a different sentence in ${label}`
+        );
+        assert.match(meaning, /\S/, `Missing meaning in ${label}`);
+      }
+    }
+  }
+});
+
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-SCORE-01,
+// REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-BOARD-01, REQ-CI-01, REQ-RACE-END-01
+test('Sprint schedules overlapping retries once, keeps reviews private, and scores duplicate submissions once', { timeout: 30000 }, async (t) => {
   const address = await startServer(t);
   const racer = await connectPlayer(t, address);
   const opponent = await connectPlayer(t, address);
@@ -433,8 +513,11 @@ test('Sprint continues past five rounds after a miss and duplicate submissions s
     assert.equal(running.startsInMs, null);
   }
 
-  const prefixes = new Set();
-  const correctByRound = [true, true, true, true, false, true];
+  const bank = require('../tasks/b2/1-point.json').sprint;
+  const seen = new Set();
+  const correctByRound = [false, false, true, false, true, true, true, true];
+  const missedTasks = [];
+  const expectedReview = [];
   let score = 0;
   for (const [index, correct] of correctByRound.entries()) {
     assert.equal(passage.index, index);
@@ -447,11 +530,24 @@ test('Sprint continues past five rounds after a miss and duplicate submissions s
     const answer = b2SprintAnswers[gap.prefix];
     assert.ok(answer, `Missing test answer for B2 Sprint prefix "${gap.prefix}"`);
     assert.equal(gap.len, answer.length);
-    prefixes.add(gap.prefix);
+    const visible = visiblePassage(passage);
+    assert.ok(!seen.has(visible));
+    seen.add(visible);
+    if (index === 3 || index === 4) {
+      assert.equal(visible, maskedSentence(missedTasks[index - 3].retry));
+    } else {
+      const task = bank.find(({ sentence }) => maskedSentence(sentence) === visible);
+      assert.ok(task, 'Expected a regular sentence outside the two scheduled retries');
+      if (index < 2) {
+        missedTasks.push(task);
+        expectedReview.push({ word: gap.prefix + answer, meaning: task.meaning });
+      }
+    }
+    assert.equal(Object.hasOwn(passage, 'meaning'), false);
 
     const submission = { type: 'submit', raceId: passage.raceId, index, answers: [correct ? answer.toUpperCase() : ''] };
     racer.send(submission);
-    if (index === 0) racer.send(submission);
+    if (index === 2) racer.send(submission);
 
     if (correct) score++;
     const won = score === initialCountdown.target;
@@ -470,6 +566,14 @@ test('Sprint continues past five rounds after a miss and duplicate submissions s
     assert.equal(standings.players[0].id, joined.playerId);
     assert.deepEqual(standings.players.map(({ score }) => score), [score, 0]);
     assert.equal(standings.phase, won ? 'finished' : 'running');
+    if (won) {
+      assert.deepEqual(standings.missedWords, expectedReview);
+      assert.deepEqual(opponentStandings.missedWords, []);
+      assert.ok(standings.players.every((player) => !Object.hasOwn(player, 'missedWords')));
+    } else {
+      assert.equal(Object.hasOwn(standings, 'missedWords'), false);
+      assert.equal(Object.hasOwn(opponentStandings, 'missedWords'), false);
+    }
 
     if (!won) {
       if (reviewMs) await delay(reviewMs);
@@ -477,11 +581,14 @@ test('Sprint continues past five rounds after a miss and duplicate submissions s
       passage = await racer.receive('passage');
     }
   }
-  assert.equal(prefixes.size, correctByRound.length);
+  racer.send({ type: 'end-race', raceId: passage.raceId, confirmation: 'end race' });
+  const lobby = await racer.receive('state');
+  assert.equal(lobby.phase, 'lobby');
+  assert.equal(Object.hasOwn(lobby, 'missedWords'), false);
 });
 
-// REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-RACE-END-01
-test('Long-distance uses every point bank and keeps passages fresh across score bands', { timeout: 15000 }, async (t) => {
+// REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-RACE-END-01, REQ-WORD-RETRY-01
+test('Long-distance uses every point bank and a correct retry can win the race', { timeout: 25000 }, async (t) => {
   const player = await connectPlayer(t, await startServer(t));
   player.send({ type: 'join', name: 'Racer' });
   await player.receive('state');
@@ -489,7 +596,8 @@ test('Long-distance uses every point bank and keeps passages fresh across score 
   assert.equal((await player.receive('state')).phase, 'starting');
 
   const seen = new Set();
-  const pointValues = [5, 5, 4, 3, 2, 1, 1];
+  const pointValues = [5, 5, 4, 3, 2, 1, 1, 1, 1];
+  let missedTask;
   for (const [index, points] of pointValues.entries()) {
     const round = await player.receive('passage');
     if (index === 0) assert.equal((await player.receive('state')).phase, 'running');
@@ -498,8 +606,18 @@ test('Long-distance uses every point bank and keeps passages fresh across score 
     assert.equal(round.maxPoints, points);
 
     const bank = require(`../tasks/c2/${points}-point.json`)['long-distance'];
-    const visible = round.tokens.map(({ word, prefix, after }) => word ?? prefix + '|' + after).join(' ');
-    const source = bank.find((text) => text.replace(/\|[a-z]+/gi, '|') === visible);
+    const visible = visiblePassage(round);
+    let source;
+    if (index === 8) {
+      source = missedTask.retry;
+      assert.equal(visible, maskedSentence(source));
+    } else if (points === 1) {
+      const task = bank.find(({ sentence }) => maskedSentence(sentence) === visible);
+      source = task?.sentence;
+      if (index === 5) missedTask = task;
+    } else {
+      source = bank.find((text) => maskedSentence(text) === visible);
+    }
     assert.ok(source, `Expected a task from the C2 ${points}-point bank`);
     const text = source.replaceAll('|', '');
     assert.ok(!seen.has(text), 'Expected each round to use a fresh passage');
@@ -507,13 +625,16 @@ test('Long-distance uses every point bank and keeps passages fresh across score 
 
     const answers = [...source.matchAll(/\|([a-z]+)/gi)].map(([, answer]) => answer);
     assert.equal(answers.length, points);
-    // Drop one point to reach the four-point score band on the third round.
-    if (index === 0) answers[0] = '';
+    // Drop two points to enter the single-sentence rounds at 17 and leave room for a retry.
+    if (index === 0) answers.fill('', 0, 2);
+    if (index === 5) answers[0] = '';
     player.send({ type: 'submit', raceId: round.raceId, index, answers });
     if (index === pointValues.length - 1) {
       const state = await player.receive('state');
       assert.equal(state.phase, 'finished');
       assert.equal(state.players[0].score, 20);
+      const { prefix } = round.tokens.find((token) => Object.hasOwn(token, 'prefix'));
+      assert.deepEqual(state.missedWords, [{ word: prefix + answers[0], meaning: missedTask.meaning }]);
     } else {
       const result = await player.receive('result');
       await player.receive('state');

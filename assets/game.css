@@ -26,6 +26,7 @@ body {
 #setup,
 #raceBriefing,
 #exercise,
+#wordReview,
 .race-board {
   padding: clamp(1rem, 3.5vw, 2.25rem);
   border: 1px solid #e8cadd;
@@ -33,6 +34,12 @@ body {
   background: var(--blush);
   box-shadow: 0 10px 28px #76426417;
 }
+
+#wordReview h2 { margin: 0; font-size: 1.25rem; }
+#wordReview dt { font-weight: 700; }
+#wordReview dd { margin: 0 0 0.75rem; }
+#wordReview dd:last-child { margin-bottom: 0; }
+#wordReview > :last-child { margin-bottom: 0; }
 
 .game-header:not(.hidden) {
   display: grid;
