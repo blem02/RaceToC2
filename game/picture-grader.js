@@ -39,8 +39,8 @@ Check for contradictions before crediting an observation. A stated location, dir
 Use "supported" when the answer communicates the main visible observation, even roughly or in a fragment. Accept paraphrases and omissions of secondary modifiers. For example, "a puppy on her lap" supports "A small dog rests in the woman's lap." Use "missing" when the main observation is absent or only a related object is mentioned. For "supported", quote the words in the answer that demonstrate the observation. Use an ellipsis to omit interior words and copy the remaining words exactly. Use an empty evidence string for the other statuses.
 Grammar: 2 when the intended meaning is easy to follow, even with fragments, typos, missing articles, or agreement slips. Give 1 when grammar makes the meaning of several phrases hard to follow, and 0 when there is too little understandable English to assess. Keep grammar feedback separate from the score. A response can earn 2 and still have useful corrections.
 Wording: 2 when simple or precise words convey visible details clearly. Give 1 when much of the wording is vague or confusing, and 0 when the wording conveys too little to assess. Leave answer length and unchecked picture details out of both language scores. Give 0 for both when the answer makes no attempt to describe the picture.
-In grammarCorrections, show up to two short before-and-after pairs, with the most useful correction first. For original, copy a continuous excerpt from the answer exactly, including its mistakes. Quote enough of the phrase to give the correction context. For replacement, rewrite that excerpt in natural English while preserving its meaning and the number of people or objects. For example, original "The dog sleep under the bench" becomes replacement "The dog sleeps under the bench". Prioritize a specific repair over an explanation. If the grammar is already clear, you may offer one different sentence structure for an actual excerpt. Use an empty array when there is no useful rewrite.
-In wordingAlternatives, optionally suggest one clearer phrase using the same original and replacement format. Describe the same observation with the same people, objects, and properties as the original. For example, "the water is rough" could become "the water is choppy". Use an empty array if the wording already works well. Return only the requested JSON.`;
+In grammarCorrections, give up to two short before-and-after pairs for actual errors such as subject–verb agreement or a missing required article. Judge grammar from the student's words alone. A minor error can be worth correcting even when the answer earns full grammar points. For original, copy a continuous excerpt from the answer exactly, including the error. For replacement, make the smallest edit that fixes the error and keep the observation unchanged. For example, "The dog sleep under the bench" becomes "The dog sleeps under the bench". Picture facts belong in details. "She is holding a book" is grammatically complete even if the checklist describes an open book. The present continuous is natural for describing a picture, so "She is wearing a coat" already works. Both examples belong outside grammarCorrections. Use an empty array when there is no grammar error to correct.
+In wordingAlternatives, optionally suggest one phrase that makes the observation clearer or more precise. Use the same original and replacement format and preserve the people, objects, properties, and time reference. For example, "the water is rough" could become "the water is choppy". A change of tense or sentence structure alone does not make the wording clearer. Use an empty array if the wording already works well. Return only the requested JSON.`;
 
 // REQ-PICTURE-GRADE-01
 async function requestOllama(endpoint, body, signal) {
@@ -87,6 +87,15 @@ function readRewrite(rewrite, answer) {
 }
 
 // REQ-PICTURE-GRADE-01
+class InvalidPictureEvidenceError extends Error {
+  // REQ-PICTURE-GRADE-01
+  constructor(detailId) {
+    super(`Invalid evidence for detail ${detailId} in picture grade`);
+    this.detailId = detailId;
+  }
+}
+
+// REQ-PICTURE-GRADE-01
 function validateGrade(raw, answer, facts) {
   const { details, grammar, wording, grammarCorrections, wordingAlternatives } = JSON.parse(raw);
   if (!details || typeof details !== 'object' || Array.isArray(details) || Object.keys(details).length !== facts.length
@@ -95,13 +104,14 @@ function validateGrade(raw, answer, facts) {
   }
   const missing = [];
   for (const [index, fact] of facts.entries()) {
-    const { status, evidence } = details[detailKeys[index]] ?? {};
+    const detailId = detailKeys[index];
+    const { status, evidence } = details[detailId] ?? {};
     if (!detailStatuses.includes(status) || typeof evidence !== 'string') {
       throw new Error('Invalid picture detail assessment');
     }
     const supported = status === 'supported';
     if (supported && !quotesAnswer(answer, evidence)) {
-      throw new Error('Invalid evidence in picture grade');
+      throw new InvalidPictureEvidenceError(detailId);
     }
     if (!supported) missing.push(fact);
   }
@@ -146,6 +156,9 @@ async function gradePicture(answer, facts, signal) {
       return validateGrade(message?.content, answer, facts);
     } catch (error) {
       if (attempt === 1 || signal.aborted) throw error;
+      if (error instanceof InvalidPictureEvidenceError) {
+        messages[0].content += `\nReassess detail ${error.detailId}. Its evidence must be copied from the answer, including the student's spelling. If the answer supports the detail, quote the exact words that show it. Otherwise use "missing" or "contradicted" with empty evidence. Check each other evidence quote against the answer and return the full grade.`;
+      }
     }
   }
 }

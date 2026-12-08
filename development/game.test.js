@@ -182,6 +182,29 @@ test('a full grammar score can include corrections quoted from the submission', 
 });
 
 // REQ-CI-01, REQ-PICTURE-GRADE-01
+test('the grader identifies the invalid evidence on retry', async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, { body }) => {
+    const { messages } = JSON.parse(body);
+    requests.push(messages);
+    const { checklist, answer } = JSON.parse(messages[1].content);
+    const grade = ollamaGrade(checklist, answer);
+    if (requests.length === 1) {
+      grade.details[2].evidence = 'A paraphrase absent from the answer';
+    }
+    return Response.json({ message: { content: JSON.stringify(grade) } });
+  });
+
+  const { facts } = pictures[0];
+  const grade = await gradePicture(facts[1], facts, AbortSignal.timeout(1000));
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1][1], requests[0][1]);
+  assert.equal(requests[1][0].role, 'system');
+  assert.match(requests[1][0].content, /Reassess detail 2/);
+  assert.equal(grade.details, 1);
+});
+
+// REQ-CI-01, REQ-PICTURE-GRADE-01
 async function startOllamaStub(t) {
   const requests = [];
   const server = createServer(async (req, res) => {
