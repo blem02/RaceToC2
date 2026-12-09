@@ -55,7 +55,7 @@
       from { opacity: 0; scale: 0.94; }
       to { opacity: 1; scale: 1; }
     }
-    #main:not(.hidden) { animation: lobby-fade-in 560ms ease-out 720ms backwards; }
+    #main:not(.hidden, .join-immediate) { animation: lobby-fade-in 560ms ease-out 720ms backwards; }
     #modeStep .choice { animation: mode-rise-in 500ms cubic-bezier(0.22, 1, 0.36, 1) 850ms backwards; }
     #modeStep .choice + .choice { animation-delay: 1000ms; }
     @keyframes lobby-fade-in {
@@ -81,7 +81,7 @@
     @keyframes clip-setup {
       from, to { overflow: hidden; }
     }
-    #exercise:not(.hidden) { animation: first-round-in 320ms ease-out; }
+    #exercise:not(.hidden), #selectExercise:not([hidden]) { animation: first-round-in 320ms ease-out; }
     @keyframes first-round-in {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -104,7 +104,7 @@
 <header id="title" class="game-header">
   <div>
     <h1>RaceToC2</h1>
-    <p>Read and Complete</p>
+    <p>English word games</p>
   </div>
   <span class="logo-glass">
     <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
@@ -120,18 +120,20 @@
 
 <div id="main" class="hidden">
   <button id="endRace" type="button" aria-haspopup="dialog" hidden>End race</button>
-  <div id="banner" tabindex="-1"></div>
+  <div id="banner" tabindex="-1" role="status"></div>
   <section id="raceBriefing" class="hidden" aria-labelledby="raceBriefingTitle">
     <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules"></h2>
     <p id="raceBriefingRules"></p>
     <p id="raceCountdown" role="timer"></p>
   </section>
-  <section class="race-board" aria-labelledby="race-heading">
+  <section id="raceBoard" class="race-board" aria-labelledby="race-heading">
     <h2 id="race-heading">Race standings</h2>
+    <p id="replayProgress" hidden></p>
     <div class="race-scale" aria-hidden="true">
       <div class="race-endpoints"><span>Start</span><span>Finish</span></div>
     </div>
     <ul id="board" class="race-lanes" role="list"></ul>
+    <p id="replayLegend" hidden>✓ Correct · ✗ Incorrect · – Time’s up</p>
     <template id="race-lane-template">
       <li class="race-lane">
         <div class="race-driver">
@@ -139,6 +141,7 @@
           <div>
             <span class="race-name"></span>
             <span class="race-you" hidden>You</span>
+            <span class="race-score" hidden></span>
           </div>
         </div>
         <div class="race-road">
@@ -146,6 +149,7 @@
             <span class="race-car" aria-hidden="true"><span class="race-car-body"></span></span>
           </div>
         </div>
+        <div class="race-outcomes" hidden></div>
       </li>
     </template>
   </section>
@@ -155,7 +159,7 @@
         <h2 id="modeHeading">Choose a game mode</h2>
         <div class="choices">
           <button id="raceMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Read and Complete</button>
-          <button class="choice" type="button" disabled>More modes coming soon</button>
+          <button id="selectMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Select</button>
         </div>
       </section>
       <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
@@ -190,10 +194,30 @@
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
   </section>
+  <section id="selectExercise" aria-labelledby="selectQuestion" hidden>
+    <div class="select-round-meta">
+      <p id="selectProgress"></p>
+      <p id="selectTimer" role="timer"></p>
+    </div>
+    <h2 id="selectQuestion" tabindex="-1" aria-describedby="selectWord selectProgress">Is this a real English word?</h2>
+    <p id="selectWord" class="text"></p>
+    <div class="select-answers">
+      <button id="selectYes" type="button"><span aria-hidden="true">✓</span> Yes</button>
+      <button id="selectNo" type="button"><span aria-hidden="true">✗</span> No</button>
+    </div>
+    <p id="selectFeedback" role="status" hidden></p>
+    <button id="selectContinue" type="button" aria-describedby="selectFeedback" hidden>Continue</button>
+    <p id="selectWaiting" role="status" hidden>Waiting for the other racers to finish.</p>
+  </section>
   <section id="wordReview" aria-labelledby="wordReviewHeading" hidden>
     <h2 id="wordReviewHeading">Your missed words</h2>
     <p id="wordReviewEmpty" hidden>No missed words from single-sentence exercises.</p>
     <dl id="wordReviewList"></dl>
+  </section>
+  <section id="selectReview" aria-labelledby="selectReviewHeading" hidden>
+    <h2 id="selectReviewHeading">Your missed words</h2>
+    <p id="selectReviewEmpty" hidden>You got every word right.</p>
+    <ol id="selectReviewList"></ol>
   </section>
   <dialog id="endRaceDialog" aria-labelledby="endRaceHeading" aria-describedby="endRaceDescription">
     <form id="endRaceForm">
@@ -219,6 +243,16 @@ let passage, gaps, letters, reviewTimer;
 let countdownTimer;
 // REQ-RACE-END-01
 let activeRaceId = null;
+// REQ-SETUP-01
+let chosenMode = null;
+// REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
+let selectRound, selectTimer, selectReplayTimer, selectReplayRaceId;
+// REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
+const selectOutcomes = {
+  correct: { symbol: '✓', label: 'Correct' },
+  incorrect: { symbol: '✗', label: 'Incorrect' },
+  timeout: { symbol: '–', label: 'Time’s up' }
+};
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
@@ -232,11 +266,11 @@ function showLoadingLabel(element, label) {
   element.replaceChildren(label, dots);
 }
 
-// REQ-JOIN-01
-function revealGame() {
+// REQ-JOIN-01, REQ-SELECT-PLAY-01
+function revealGame(immediately) {
   const panels = $('joinPanels');
   const login = $('login');
-  if (matchMedia('(prefers-reduced-motion: no-preference)').matches && typeof login.animate === 'function') {
+  if (!immediately && matchMedia('(prefers-reduced-motion: no-preference)').matches && typeof login.animate === 'function') {
     panels.inert = true;
     panels.classList.add('join-exit');
     const sweepFrames = [
@@ -254,10 +288,11 @@ function revealGame() {
   } else {
     panels.classList.add('hidden');
   }
+  if (immediately) $('main').classList.add('join-immediate');
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01
+// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01
 $('joinBtn').onclick = () => {
   const button = $('joinBtn');
   const status = $('joinStatus');
@@ -281,6 +316,9 @@ $('joinBtn').onclick = () => {
       const start = $('startRace');
       if (activeRaceId !== null || start.disabled) {
         hideRaceBriefing();
+        clearInterval(selectTimer);
+        setSelectAnswersDisabled(true);
+        $('selectContinue').disabled = true;
         start.textContent = 'Start race';
         $('banner').classList.remove('hidden');
         $('banner').textContent = 'Connection lost. Reload to rejoin.';
@@ -293,10 +331,10 @@ $('joinBtn').onclick = () => {
   };
   connection.onmessage = (event) => {
     const message = JSON.parse(event.data);
-    if (!joined && (message.type === 'state' || message.type === 'passage')) {
+    if (!joined && ['state', 'passage', 'select-word'].includes(message.type)) {
       joined = true;
       clearTimeout(timeout);
-      revealGame();
+      revealGame(message.type === 'select-word' || (message.mode === 'select' && message.phase === 'starting'));
     }
     handle(message);
   };
@@ -337,14 +375,20 @@ function resetRaceChoices() {
 }
 
 // REQ-SETUP-01, REQ-LOBBY-HOST-01
-$('raceMode').onclick = () => {
+function chooseMode(mode) {
   const form = $('lengthStep');
-  if ($('setup').classList.contains('hidden') || !form.classList.contains('hidden')) return;
-  resetRaceChoices();
-  $('raceMode').setAttribute('aria-expanded', 'true');
+  if ($('setup').classList.contains('hidden') || chosenMode === mode) return;
+  if (chosenMode === null) resetRaceChoices();
+  chosenMode = mode;
+  $('raceMode').setAttribute('aria-expanded', String(mode === 'race'));
+  $('selectMode').setAttribute('aria-expanded', String(mode === 'select'));
   form.classList.remove('hidden');
   $('lengthHeading').focus({ preventScroll: true });
-};
+}
+
+// REQ-SETUP-01, REQ-LOBBY-HOST-01
+$('raceMode').onclick = () => chooseMode('race');
+$('selectMode').onclick = () => chooseMode('select');
 
 // REQ-SETUP-01
 $('lengthChoices').onchange = () => {
@@ -363,7 +407,7 @@ $('difficultyStep').onchange = (event) => {
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
   const start = $('startRace');
-  if ($('setup').classList.contains('hidden') || start.hidden || start.disabled) return;
+  if ($('setup').classList.contains('hidden') || chosenMode === null || start.hidden || start.disabled) return;
   if (ws.readyState !== WebSocket.OPEN) {
     $('banner').textContent = 'Connection lost. Reload to rejoin.';
     return;
@@ -371,7 +415,7 @@ $('lengthStep').onsubmit = (event) => {
   const setup = new FormData(event.currentTarget);
   showStartingRace();
   ws.send(JSON.stringify({
-    type: 'start', mode: 'race', length: setup.get('length'), difficulty: setup.get('difficulty')
+    type: 'start', mode: chosenMode, length: setup.get('length'), difficulty: setup.get('difficulty')
   }));
 };
 
@@ -405,18 +449,23 @@ function collapseSetup(panel) {
   };
 }
 
-// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02
-function showRaceBriefing({ lengthLabel, difficulty, target, startsInMs }) {
+// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
+function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs }) {
   const deadline = performance.now() + startsInMs;
   const briefing = $('raceBriefing');
   const timer = $('raceCountdown');
   if (briefing.classList.contains('hidden')) {
     const title = $('raceBriefingTitle');
-    title.textContent = `Read and Complete · ${lengthLabel} · ${difficulty}`;
-    const format = lengthLabel === 'Sprint'
-      ? 'Each sentence has one gap.'
-      : 'Passages have fewer gaps as your score rises.';
-    $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+    const isSelect = mode === 'select';
+    title.textContent = `${isSelect ? 'Select' : 'Read and Complete'} · ${lengthLabel} · ${difficulty}`;
+    if (isSelect) {
+      $('raceBriefingRules').textContent = `Decide whether each of the ${target} words is real. You have 5 seconds per word. Read your feedback, then press Continue. The most correct answers win.`;
+    } else {
+      const format = lengthLabel === 'Sprint'
+        ? 'Each sentence has one gap.'
+        : 'Passages have fewer gaps as your score rises.';
+      $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+    }
     $('banner').classList.add('hidden');
     briefing.classList.remove('hidden');
     title.focus();
@@ -453,7 +502,7 @@ function restoreStartControls() {
   start.textContent = 'Start race';
 }
 
-// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01, REQ-WORD-RETRY-01
+// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
 function resetRaceView() {
   hideRaceBriefing();
   clearInterval(reviewTimer);
@@ -463,15 +512,26 @@ function resetRaceView() {
   $('review').replaceChildren();
   $('wordReview').hidden = true;
   $('wordReviewList').replaceChildren();
+  clearInterval(selectTimer);
+  clearInterval(selectReplayTimer);
+  selectRound = selectReplayRaceId = undefined;
+  $('selectExercise').hidden = true;
+  $('selectReview').hidden = true;
+  $('selectReviewList').replaceChildren();
+  $('raceBoard').removeAttribute('data-replaying');
+  $('replayProgress').hidden = true;
+  $('replayLegend').hidden = true;
   restoreStartControls();
   resetRaceChoices();
+  chosenMode = null;
   $('lengthStep').classList.add('hidden');
   $('raceMode').setAttribute('aria-expanded', 'false');
+  $('selectMode').setAttribute('aria-expanded', 'false');
   $('banner').classList.remove('hidden');
   $('endRace').disabled = false;
 }
 
-// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01
+// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01, REQ-SELECT-PLAY-01
 function handle(m) {
   if (m.type === 'state') renderState(m);
   if (m.type === 'start-error') {
@@ -486,11 +546,30 @@ function handle(m) {
     renderPassage(m);
   }
   if (m.type === 'result' && m.index === passage?.index) renderResult(m);
+  if (m.type === 'select-word') renderSelectWord(m);
+  if (m.type === 'select-result' && selectRound && m.raceId === selectRound.raceId && m.index === selectRound.index) {
+    renderSelectFeedback(m);
+  }
+  if (m.type === 'select-waiting' && m.raceId === selectRound?.raceId) {
+    selectRound = undefined;
+    $('selectContinue').hidden = true;
+    $('selectWaiting').hidden = false;
+  }
 }
 
-// REQ-BOARD-01
-function renderRaceBoard({ phase, players, playerId, target }) {
+// REQ-BOARD-01, REQ-SELECT-RESULT-01
+function setRacePosition(course, score, target) {
+  const position = target === null ? 0 : 100 * (Math.min(score, target) + 0.5) / (target + 1);
+  course.setAttribute('aria-valuemax', target ?? 1);
+  course.setAttribute('aria-valuenow', target === null ? 0 : Math.min(score, target));
+  course.setAttribute('aria-valuetext', target === null ? 'At the start' : `${score} of ${target} points`);
+  course.style.setProperty('--car-position', `${position}%`);
+}
+
+// REQ-BOARD-01, REQ-SELECT-RESULT-01
+function renderRaceBoard({ mode, phase, players, playerId, target }, replaying = false) {
   const board = $('board');
+  const isSelect = mode === 'select';
   const hasTarget = phase !== 'lobby';
   const showAllLanes = phase === 'lobby' || phase === 'finished';
   const tileCount = hasTarget ? target + 1 : 1;
@@ -503,7 +582,9 @@ function renderRaceBoard({ phase, players, playerId, target }) {
   const nearbyLaneCount = 3;
   const firstNearbyIndex = Math.max(1, Math.min(myIndex - 1, players.length - nearbyLaneCount));
   let nextLane = board.firstElementChild;
+  let rank = 0;
   players.forEach((player, index) => {
+    if (!isSelect || player.score !== players[index - 1]?.score) rank = index + 1;
     const isNearby = index >= firstNearbyIndex && index < firstNearbyIndex + nearbyLaneCount;
     if (!showAllLanes && index !== 0 && !isNearby) return;
 
@@ -513,16 +594,15 @@ function renderRaceBoard({ phase, players, playerId, target }) {
     lane.dataset.paint = (player.id - 1) % 6;
     const isMe = player.id === playerId;
     lane.toggleAttribute('data-self', isMe);
-    lane.querySelector('.race-rank').textContent = `#${index + 1}`;
+    lane.querySelector('.race-rank').textContent = replaying ? '' : `#${rank}`;
     lane.querySelector('.race-name').textContent = player.name;
     lane.querySelector('.race-you').hidden = !isMe;
 
-    const score = hasTarget ? Math.min(player.score, target) : 0;
-    const course = lane.querySelector('.race-course');
-    course.setAttribute('aria-valuemax', hasTarget ? target : 1);
-    course.setAttribute('aria-valuenow', score);
-    course.setAttribute('aria-valuetext', hasTarget ? `${player.score} of ${target} points` : 'At the start');
-    course.style.setProperty('--car-position', hasTarget ? `${100 * (score + 0.5) / tileCount}%` : '0%');
+    const score = lane.querySelector('.race-score');
+    score.hidden = !isSelect;
+    if (isSelect) score.textContent = `${player.score} / ${target}`;
+    lane.querySelector('.race-outcomes').hidden = !isSelect || replaying;
+    setRacePosition(lane.querySelector('.race-course'), player.score, hasTarget ? target : null);
 
     if (lane !== nextLane) board.insertBefore(lane, nextLane);
     nextLane = lane.nextElementSibling;
@@ -530,7 +610,7 @@ function renderRaceBoard({ phase, players, playerId, target }) {
   for (const lane of lanes.values()) lane.remove();
 }
 
-// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01
+// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01
 function renderState(s) {
   const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
   activeRaceId = s.raceId ?? null;
@@ -539,7 +619,9 @@ function renderState(s) {
   $('endRace').hidden = !canEnd;
   const endDialog = $('endRaceDialog');
   if (!canEnd && endDialog.open) endDialog.close();
-  renderRaceBoard(s);
+  const isSelect = s.mode === 'select';
+  $('raceBoard').hidden = isSelect && s.phase !== 'finished';
+  if (!isSelect) renderRaceBoard(s);
   const banner = $('banner');
   const setup = $('setup');
   if (s.phase === 'lobby') {
@@ -563,6 +645,10 @@ function renderState(s) {
   hideRaceBriefing();
   banner.classList.remove('hidden');
   if (s.phase === 'finished') {
+    if (isSelect) {
+      renderSelectFinal(s);
+      return;
+    }
     clearInterval(reviewTimer);
     $('exercise').classList.add('hidden');
     const winner = s.players[0];
@@ -570,7 +656,190 @@ function renderState(s) {
     renderWordReview(s.missedWords);
     return;
   }
-  banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
+  banner.textContent = isSelect ? `Select · ${s.lengthLabel} · ${s.difficulty}`
+    : `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
+}
+
+// REQ-SELECT-PLAY-01
+function setSelectAnswersDisabled(disabled) {
+  $('selectYes').disabled = $('selectNo').disabled = disabled;
+}
+
+// REQ-SELECT-PLAY-01, REQ-START-01, REQ-SELECT-RESULT-01
+function renderSelectWord(round) {
+  hideRaceBriefing();
+  $('setup').classList.add('hidden');
+  $('raceBoard').hidden = true;
+  selectRound = round;
+  $('selectExercise').hidden = false;
+  $('selectProgress').textContent = `Word ${round.index + 1} of ${round.total}`;
+  $('selectWord').textContent = round.word;
+  $('selectFeedback').hidden = true;
+  $('selectContinue').hidden = true;
+  $('selectWaiting').hidden = true;
+  setSelectAnswersDisabled(false);
+
+  const timer = $('selectTimer');
+  timer.hidden = false;
+  const deadline = performance.now() + round.timeMs;
+  const updateTimer = () => {
+    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    const label = `${seconds} s`;
+    if (timer.textContent !== label) timer.textContent = label;
+    if (seconds === 0) {
+      clearInterval(selectTimer);
+      setSelectAnswersDisabled(true);
+    }
+  };
+  clearInterval(selectTimer);
+  selectTimer = setInterval(updateTimer, 100);
+  updateTimer();
+  $('selectQuestion').focus();
+}
+
+// REQ-SELECT-PLAY-01, REQ-RACE-END-01
+function answerSelect(real) {
+  if (!selectRound || $('selectYes').disabled || ws.readyState !== WebSocket.OPEN) return;
+  const { raceId, index } = selectRound;
+  clearInterval(selectTimer);
+  setSelectAnswersDisabled(true);
+  ws.send(JSON.stringify({ type: 'select-answer', raceId, index, real }));
+}
+
+// REQ-SELECT-PLAY-01
+$('selectYes').onclick = () => answerSelect(true);
+$('selectNo').onclick = () => answerSelect(false);
+
+// REQ-SELECT-PLAY-01
+function renderSelectFeedback({ outcome, real }) {
+  clearInterval(selectTimer);
+  setSelectAnswersDisabled(true);
+  $('selectTimer').hidden = true;
+  const feedback = $('selectFeedback');
+  const { symbol, label } = selectOutcomes[outcome];
+  feedback.textContent = `${symbol} ${label}. This is ${real ? 'a real' : 'an invented'} English word.`;
+  feedback.dataset.outcome = outcome;
+  feedback.hidden = false;
+  const next = $('selectContinue');
+  next.hidden = false;
+  next.disabled = false;
+  next.focus();
+}
+
+// REQ-SELECT-PLAY-01, REQ-RACE-END-01
+$('selectContinue').onclick = () => {
+  const next = $('selectContinue');
+  if (next.hidden || next.disabled || !selectRound || ws.readyState !== WebSocket.OPEN) return;
+  const { raceId, index } = selectRound;
+  next.disabled = true;
+  ws.send(JSON.stringify({ type: 'select-next', raceId, index }));
+};
+
+// REQ-SELECT-RESULT-01
+function renderSelectReview(player, words) {
+  const list = $('selectReviewList');
+  list.replaceChildren();
+  if (!player) return;
+  player.outcomes.forEach((outcome, index) => {
+    if (outcome === 'correct') return;
+    const { word, real } = words[index];
+    const item = document.createElement('li');
+    const term = document.createElement('strong');
+    term.textContent = word;
+    item.value = index + 1;
+    item.append(term, ` · ${real ? 'Real word' : 'Invented word'} · ${selectOutcomes[outcome].label}`);
+    list.append(item);
+  });
+  $('selectReviewEmpty').hidden = list.children.length > 0;
+  list.hidden = list.children.length === 0;
+  $('selectReview').hidden = false;
+}
+
+// REQ-SELECT-RESULT-01
+function renderSelectOutcomes(players, words) {
+  const lanes = $('board').children;
+  players.forEach((player, index) => {
+    const markers = player.outcomes.map((outcome, wordIndex) => {
+      const { symbol, label } = selectOutcomes[outcome];
+      const marker = document.createElement('span');
+      marker.textContent = symbol;
+      marker.dataset.outcome = outcome;
+      marker.setAttribute('role', 'img');
+      marker.setAttribute('aria-label', `Word ${wordIndex + 1}, ${words[wordIndex].word}, ${label}`);
+      marker.title = marker.getAttribute('aria-label');
+      return marker;
+    });
+    lanes[index].querySelector('.race-outcomes').replaceChildren(...markers);
+  });
+}
+
+// REQ-SELECT-RESULT-01, REQ-BOARD-01
+function renderSelectFinal(state) {
+  if (selectReplayRaceId === state.raceId) return;
+  selectReplayRaceId = state.raceId;
+  selectRound = undefined;
+  clearInterval(selectTimer);
+  $('selectExercise').hidden = true;
+
+  const { playerId, selectWords: words, target } = state;
+  const players = state.players.map((player) => ({ ...player, score: 0 })).sort((a, b) => a.id - b.id);
+  const boardState = { ...state, players };
+  const board = $('raceBoard');
+  const banner = $('banner');
+  const progress = $('replayProgress');
+  let shown = 0;
+  const advance = (count) => {
+    for (; shown < count; shown++) {
+      for (const player of players) {
+        if (player.outcomes[shown] === 'correct') player.score++;
+      }
+      // Keep the current lane order when two players have the same score.
+      players.sort((a, b) => b.score - a.score);
+    }
+  };
+  const revealResults = () => {
+    clearInterval(selectReplayTimer);
+    renderRaceBoard(boardState);
+    renderSelectOutcomes(players, words);
+    board.removeAttribute('data-replaying');
+    progress.hidden = true;
+    $('replayLegend').hidden = false;
+
+    const winnerScore = players[0].score;
+    const winners = players.filter(({ score }) => score === winnerScore).map(({ name }) => name);
+    const names = new Intl.ListFormat('en').format(winners);
+    const points = `${winnerScore} ${winnerScore === 1 ? 'point' : 'points'}`;
+    banner.textContent = winners.length === 1 ? `${names} wins with ${points}!` : `${names} tie for first with ${points}!`;
+    renderSelectReview(players.find(({ id }) => id === playerId), words);
+  };
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    advance(target);
+    revealResults();
+    return;
+  }
+
+  board.setAttribute('data-replaying', '');
+  banner.textContent = 'Select race replay';
+  progress.textContent = `0 of ${target} words`;
+  progress.hidden = false;
+  $('replayLegend').hidden = true;
+  renderRaceBoard(boardState, true);
+
+  const stepMs = 5000 / target;
+  const start = performance.now();
+  selectReplayTimer = setInterval(() => {
+    // Let the last move settle before expanding the lanes and revealing ranks.
+    if (shown === target) {
+      revealResults();
+      return;
+    }
+    const count = Math.min(target, Math.round((performance.now() - start) / stepMs));
+    if (count <= shown) return;
+    advance(count);
+    renderRaceBoard(boardState, true);
+    progress.textContent = `Word ${count} of ${target} · ${words[count - 1].word}`;
+  }, stepMs);
 }
 
 // REQ-WORD-RETRY-01

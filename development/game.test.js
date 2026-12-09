@@ -113,12 +113,15 @@ test('assigns an animal name when a player joins without a name', { timeout: 100
   }
 });
 
-// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01, REQ-RACE-END-01, REQ-ENTRY-01
+// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01, REQ-RACE-END-01, REQ-ENTRY-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01
 function loadGameView(elements, browserGlobals = {}) {
   const html = readFileSync(path.join(__dirname, '../game/index.html'), 'utf8');
   const [, script] = html.match(/<script>([\s\S]+?)<\/script>/);
   // Run the served script with just the DOM methods needed by the tested controls.
-  return runInNewContext(`${script}\nrenderRaceBoard = () => {};\n({ renderState, renderPassage });`, {
+  const stubBoard = elements.board?.insertBefore ? '' : 'renderRaceBoard = () => {};';
+  return runInNewContext(`${script}
+    ${stubBoard}
+    ({ renderState, renderPassage, handle, useSocket: (socket) => { ws = socket; } });`, {
     ...browserGlobals,
     document: {
       getElementById: (id) => (elements[id] ??= {}),
@@ -199,7 +202,7 @@ test('the countdown explains the selected race format and clears when the race s
   }
 });
 
-// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01
+// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01
 test('the host sees the end-race confirmation and returns to a fresh setup', () => {
   const elements = {
     banner: lobbyElement(),
@@ -207,10 +210,13 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
     exercise: lobbyElement(),
     lengthStep: { ...lobbyElement(), reset() { this.wasReset = true; } },
     raceMode: { ...lobbyElement(), setAttribute(name, value) { this[name] = value; } },
+    selectMode: { setAttribute(name, value) { this[name] = value; } },
     difficultyStep: lobbyElement(),
     raceBriefing: lobbyElement('hidden'),
     passage: { replaceChildren() {} },
     review: { replaceChildren() {} },
+    raceBoard: { removeAttribute() {} },
+    selectReviewList: { replaceChildren() {} },
     wordReview: { hidden: false },
     wordReviewList: { replaceChildren() { this.cleared = true; } },
     endRaceDialog: {
@@ -245,10 +251,148 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
   assert.ok(elements.difficultyStep.classList.contains('hidden'));
   assert.equal(elements.lengthStep.wasReset, true);
   assert.equal(elements.raceMode['aria-expanded'], 'false');
+  assert.equal(elements.selectMode['aria-expanded'], 'false');
   assert.equal(elements.startRace.hidden, true);
   assert.equal(elements.startRace.disabled, false);
   assert.equal(elements.wordReview.hidden, true);
   assert.equal(elements.wordReviewList.cleared, true);
+});
+
+// REQ-CI-01, REQ-SETUP-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01
+test('Select enables Continue after feedback and reorders every lane before revealing the final ranks', () => {
+  const node = () => ({
+    ...lobbyElement(),
+    dataset: {},
+    children: [],
+    style: { setProperty() {} },
+    setAttribute(name, value) { this[name] = value; },
+    getAttribute(name) { return this[name]; },
+    toggleAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; },
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); }
+  });
+  const board = {
+    ...node(),
+    get firstElementChild() { return this.children[0] ?? null; },
+    insertBefore(lane, before) {
+      lane.remove();
+      const index = before ? this.children.indexOf(before) : this.children.length;
+      this.children.splice(index, 0, lane);
+    }
+  };
+  for (const playerId of [1, 2, 3, 4, 5]) {
+    const parts = Object.fromEntries(['rank', 'name', 'you', 'score', 'outcomes', 'course'].map((part) => [`.race-${part}`, node()]));
+    const lane = {
+      ...node(),
+      dataset: { playerId },
+      get nextElementSibling() { return board.children[board.children.indexOf(lane) + 1] ?? null; },
+      remove() { board.children.splice(board.children.indexOf(lane), 1); },
+      querySelector: (selector) => parts[selector]
+    };
+    board.append(lane);
+  }
+  const elements = {
+    banner: lobbyElement(),
+    setup: { ...lobbyElement('hidden'), inert: true },
+    raceBriefing: lobbyElement('hidden'),
+    raceBriefingTitle: lobbyElement(),
+    selectQuestion: lobbyElement(),
+    selectFeedback: node(),
+    selectContinue: lobbyElement(),
+    raceBoard: node(),
+    board,
+    selectReviewList: node()
+  };
+  let now = 0;
+  let tick;
+  let reduceMotion = false;
+  const { handle, useSocket } = loadGameView(elements, {
+    performance: { now: () => now },
+    setInterval(callback) { tick = callback; },
+    clearInterval() { tick = undefined; },
+    matchMedia: () => ({ matches: reduceMotion }),
+    document: { createElement: node },
+    WebSocket: { OPEN: 1 }
+  });
+  const sent = [];
+  useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
+  const state = {
+    type: 'state', mode: 'select', raceId: 7, lengthLabel: 'Sprint',
+    difficulty: 'B2', target: 10, playerId: 1, hostId: 1
+  };
+  handle({ ...state, phase: 'starting', startsInMs: 5000 });
+  assert.equal(elements.raceBoard.hidden, true);
+  assert.equal(elements.raceBriefingTitle.textContent, 'Select · Sprint · B2');
+  assert.match(elements.raceBriefingRules.textContent, /10 words.*5 seconds per word.*Continue/);
+
+  handle({ type: 'select-word', raceId: 7, index: 0, total: 10, word: 'adequate', timeMs: 5000 });
+  assert.equal(elements.selectProgress.textContent, 'Word 1 of 10');
+  assert.equal(elements.selectWord.textContent, 'adequate');
+  assert.equal(elements.selectTimer.textContent, '5 s');
+  assert.equal(elements.selectContinue.hidden, true);
+  elements.selectNo.onclick();
+  elements.selectYes.onclick();
+  assert.equal(elements.selectYes.disabled, true);
+  assert.deepEqual(sent, [{ type: 'select-answer', raceId: 7, index: 0, real: false }]);
+  handle({ type: 'select-result', raceId: 7, index: 0, real: true, outcome: 'incorrect' });
+  assert.match(elements.selectFeedback.textContent, /Incorrect.*a real English word/);
+  assert.equal(elements.selectContinue.hidden, false);
+  elements.selectContinue.onclick();
+  assert.deepEqual(sent[1], { type: 'select-next', raceId: 7, index: 0 });
+
+  const finished = { ...state, phase: 'finished',
+    players: [
+      { id: 3, name: 'Taylor', score: 3, outcomes: ['timeout', 'incorrect', 'correct', 'correct', ...Array(5).fill('incorrect'), 'correct'] },
+      { id: 1, name: 'Racer', score: 2, outcomes: ['incorrect', 'correct', 'correct', ...Array(7).fill('incorrect')] },
+      { id: 2, name: 'Guest', score: 1, outcomes: ['correct', ...Array(9).fill('incorrect')] },
+      { id: 4, name: 'Robin', score: 1, outcomes: [...Array(9).fill('incorrect'), 'correct'] },
+      { id: 5, name: 'Sam', score: 0, outcomes: Array(10).fill('incorrect') }
+    ],
+    selectWords: [{ word: 'adequate', real: true }, ...Array(9).fill({ word: 'reliable', real: true })]
+  };
+  const order = () => board.children.map((lane) => lane.dataset.playerId);
+  const ranks = () => board.children.map((lane) => lane.querySelector('.race-rank').textContent);
+  handle(finished);
+  assert.equal(elements.selectExercise.hidden, true);
+  assert.equal(elements.raceBoard.hidden, false);
+  assert.deepEqual(order(), [1, 2, 3, 4, 5]);
+  assert.deepEqual(ranks(), Array(5).fill(''));
+  assert.ok(board.children.every((lane) => lane.querySelector('.race-course')['aria-valuenow'] === 0));
+  now = 500;
+  tick();
+  assert.deepEqual(order(), [2, 1, 3, 4, 5]);
+  assert.equal(board.children[0].querySelector('.race-score').textContent, '1 / 10');
+  now = 1000;
+  tick();
+  assert.deepEqual(order(), [2, 1, 3, 4, 5], 'Tied players keep their current lane order');
+  now = 1500;
+  tick();
+  assert.deepEqual(order(), [1, 2, 3, 4, 5]);
+  assert.equal(board.children[0].querySelector('.race-course')['aria-valuenow'], 2);
+  assert.ok(board.children.every((lane) => lane.querySelector('.race-outcomes').hidden));
+  assert.equal(elements.replayLegend.hidden, true);
+  now = 5000;
+  tick();
+  assert.deepEqual(order(), [3, 1, 2, 4, 5]);
+  assert.deepEqual(ranks(), Array(5).fill(''), 'The last replay move still hides ranks');
+  now = 5500;
+  tick();
+  assert.equal(tick, undefined);
+  assert.deepEqual(order(), [3, 1, 2, 4, 5]);
+  assert.deepEqual(ranks(), ['#1', '#2', '#3', '#3', '#5']);
+  const racerOutcomes = board.children[1].querySelector('.race-outcomes');
+  assert.equal(racerOutcomes.hidden, false);
+  assert.match(racerOutcomes.children[0].title, /Word 1, adequate, Incorrect/);
+  assert.equal(elements.banner.textContent, 'Taylor wins with 3 points!');
+  assert.equal(elements.selectReviewList.children.length, 8);
+  assert.equal(elements.selectReviewList.children[0].children[0].textContent, 'adequate');
+
+  reduceMotion = true;
+  handle({ ...finished, raceId: 8 });
+  assert.equal(tick, undefined);
+  assert.deepEqual(order(), [3, 1, 2, 4, 5]);
+  assert.deepEqual(ranks(), ['#1', '#2', '#3', '#3', '#5']);
 });
 
 // REQ-CI-01, REQ-WORD-RETRY-01
@@ -642,4 +786,121 @@ test('Long-distance uses every point bank and a correct retry can win the race',
       player.send({ type: 'next', raceId: round.raceId, index });
     }
   }
+});
+
+// REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01
+test('Select uses shared words and per-player deadlines, then ranks only by correct answers', { timeout: 25000 }, async (t) => {
+  const address = await startServer(t);
+  const host = await connectPlayer(t, address);
+  const guest = await connectPlayer(t, address);
+  host.send({ type: 'join', name: 'Host' });
+  const { playerId: hostId } = await host.receive('state');
+  guest.send({ type: 'join', name: 'Guest' });
+  const { playerId: guestId } = await guest.receive('state');
+  await host.receive('state');
+
+  const together = async (phase) => {
+    const state = await host.receive('state');
+    assert.equal(state.phase, phase);
+    assert.deepEqual(await guest.receive('state'), { ...state, playerId: guestId });
+    return state;
+  };
+  const continueWord = (player, { raceId, index }) => player.send({ type: 'select-next', raceId, index });
+  const answer = (player, { raceId, index }, real) => player.send({ type: 'select-answer', raceId, index, real });
+  const checkResult = async (player, { raceId, index }, real, outcome) => {
+    assert.deepEqual(await player.receive('select-result'), { type: 'select-result', raceId, index, real, outcome });
+  };
+  const b2 = require('../tasks/b2/select.json');
+  const c2 = require('../tasks/c2/select.json');
+  const verifyBank = ({ selectWords }, bank, total) => {
+    assert.equal(new Set(selectWords.map(({ word }) => word)).size, total);
+    assert.equal(selectWords.filter(({ real }) => real).length, total / 2);
+    for (const { word, real } of selectWords) assert.ok(bank[real ? 'real' : 'invented'].includes(word));
+  };
+
+  host.send({ type: 'start', mode: 'select', length: 'sprint', difficulty: 'B2' });
+  const starting = await together('starting');
+  assert.equal(starting.mode, 'select');
+  assert.equal(starting.target, 10);
+  const first = await host.receive('select-word');
+  const firstShown = performance.now();
+  assert.deepEqual(await guest.receive('select-word'), first);
+  assert.equal(first.total, 10);
+  assert.equal(first.timeMs, 5000);
+  assert.equal(first.index, 0);
+  assert.equal(Object.hasOwn(first, 'real'), false);
+  const running = await together('running');
+  assert.deepEqual(running.players, [{ id: hostId, name: 'Host' }, { id: guestId, name: 'Guest' }]);
+  assert.equal(Object.hasOwn(running, 'selectWords'), false);
+
+  const firstReal = b2.real.includes(first.word);
+  continueWord(host, first);
+  answer(host, { ...first, raceId: first.raceId - 1 }, !firstReal);
+  answer(host, first, firstReal);
+  answer(host, first, !firstReal);
+  await checkResult(host, first, firstReal, 'correct');
+  continueWord(host, first);
+  let round = await host.receive('select-word');
+  assert.equal(round.index, 1);
+  const secondReal = b2.real.includes(round.word);
+  answer(host, round, !secondReal);
+  await checkResult(host, round, secondReal, 'incorrect');
+
+  await checkResult(guest, first, firstReal, 'timeout');
+  assert.ok(performance.now() - firstShown >= 4900);
+  answer(guest, first, firstReal);
+  continueWord(guest, first);
+  assert.deepEqual(await guest.receive('select-word'), round);
+  answer(guest, round, secondReal);
+  await checkResult(guest, round, secondReal, 'correct');
+
+  for (let index = 2; index < 10; index++) {
+    continueWord(host, round);
+    continueWord(guest, round);
+    round = await host.receive('select-word');
+    assert.deepEqual(await guest.receive('select-word'), round);
+    assert.equal(round.index, index);
+    for (const player of [host, guest]) {
+      const real = b2.real.includes(round.word);
+      answer(player, round, real);
+      await checkResult(player, round, real, 'correct');
+    }
+  }
+  continueWord(host, round);
+  assert.equal((await host.receive('select-waiting')).raceId, first.raceId);
+  continueWord(guest, round);
+  const finished = await together('finished');
+  verifyBank(finished, b2, 10);
+  assert.deepEqual(finished.players.map(({ id, score, outcomes }) => [id, score, ...outcomes.slice(0, 2)]), [
+    [hostId, 9, 'correct', 'incorrect'],
+    [guestId, 9, 'timeout', 'correct']
+  ]);
+  assert.ok(finished.players.every(({ outcomes }) => outcomes.length === 10));
+
+  host.send({ type: 'end-race', raceId: first.raceId, confirmation: 'end race' });
+  assert.equal((await together('lobby')).mode, null);
+  host.send({ type: 'start', mode: 'select', length: 'long-distance', difficulty: 'C2' });
+  const longStart = await together('starting');
+  assert.equal(longStart.target, 20);
+  assert.equal(longStart.difficulty, 'C2');
+  for (let index = 0; index < 20; index++) {
+    round = await host.receive('select-word');
+    assert.equal(round.index, index);
+    assert.equal(round.total, 20);
+    if (index === 0) {
+      assert.deepEqual(await guest.receive('select-word'), round);
+      await together('running');
+      continueWord(host, { ...round, raceId: first.raceId });
+    }
+    const real = c2.real.includes(round.word);
+    answer(host, round, real);
+    await checkResult(host, round, real, 'correct');
+    continueWord(host, round);
+  }
+  await host.receive('select-waiting');
+  guest.socket.close();
+  const longFinish = await host.receive('state');
+  assert.equal(longFinish.phase, 'finished');
+  verifyBank(longFinish, c2, 20);
+  assert.deepEqual(longFinish.players, [{ id: hostId, name: 'Host', score: 20, outcomes: Array(20).fill('correct') }]);
 });

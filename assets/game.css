@@ -27,6 +27,8 @@ body {
 #raceBriefing,
 #exercise,
 #wordReview,
+#selectExercise,
+#selectReview,
 .race-board {
   padding: clamp(1rem, 3.5vw, 2.25rem);
   border: 1px solid #e8cadd;
@@ -40,6 +42,61 @@ body {
 #wordReview dd { margin: 0 0 0.75rem; }
 #wordReview dd:last-child { margin-bottom: 0; }
 #wordReview > :last-child { margin-bottom: 0; }
+
+#selectExercise { text-align: center; }
+
+.select-round-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 1.5rem;
+  color: var(--rose-ink);
+  font-size: 0.875rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.select-round-meta p { margin: 0; }
+#selectQuestion { margin: 0.5rem 0 0; font-size: clamp(1.125rem, 3vw, 1.5rem); }
+
+#selectWord {
+  width: min(100%, 24rem);
+  box-sizing: border-box;
+  margin: 0.75rem auto 1rem;
+  border-color: #d5c1e0;
+  background: #fff9fc;
+  font-size: clamp(1.5rem, 7vw, 2.75rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.select-answers {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.select-answers button { min-width: 6rem; }
+.select-answers span { margin-right: 0.25em; }
+
+#selectFeedback {
+  box-sizing: border-box;
+  width: min(100%, 24rem);
+  margin: 1rem auto 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  font-weight: 650;
+}
+
+[data-outcome="correct"] { background: #e6f7e9; color: #196c2c; }
+[data-outcome="incorrect"] { background: #fde8e8; color: #8c1818; }
+[data-outcome="timeout"] { background: #f4eaf9; color: #594264; }
+
+#selectWaiting { margin-bottom: 0; }
+#selectReview h2 { margin: 0; font-size: 1.25rem; }
+#selectReview > :last-child { margin-bottom: 0; }
+#selectReviewList { padding-inline-start: 1.625rem; }
 
 .game-header:not(.hidden) {
   display: grid;
@@ -232,7 +289,8 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
 
 #lengthChoices { --segments: 3; }
 
-.choices:has(> :nth-child(2) > input:checked) {
+.choices:has(> :nth-child(2) > input:checked),
+.choices:has(> :nth-child(2)[aria-expanded="true"]) {
   --marker-position: 100%;
 }
 
@@ -334,6 +392,13 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
 
 .race-board h2 { margin: 0; font-size: 1.125rem; }
 
+#replayProgress,
+#replayLegend {
+  margin: 0.375rem 0;
+  color: #594264;
+  font-size: 0.8125rem;
+}
+
 .race-scale,
 .race-lane {
   display: grid;
@@ -385,6 +450,26 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
 
 .race-you { color: #594264; font-size: 0.6875rem; }
 .race-lane[data-self] .race-rank { border-color: var(--plum); background: var(--accent-fill); }
+.race-score:not([hidden]) { display: block; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.race-board[data-replaying] .race-rank { visibility: hidden; }
+
+.race-outcomes:not([hidden]) {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.125rem;
+}
+
+.race-outcomes span {
+  border-radius: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+@media (max-width: 28rem) {
+  .race-outcomes:not([hidden]) { grid-column: 1 / -1; }
+}
 
 .race-road {
   padding: 0.25rem var(--road-inset);
@@ -484,4 +569,5 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
     .choices::before { opacity: 0; }
   }
   .race-car { transition: left 280ms ease-out; }
+  .race-board[data-replaying] .race-car { transition-duration: 190ms; }
 }
