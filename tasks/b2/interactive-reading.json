@@ -1,0 +1,42 @@
+{
+  "opening": "When Lena signed up to help at the library's repair café, she expected to spend Saturday fixing broken kettles. Instead, the organiser asked her to welcome visitors and write down what each person had brought. At first, she was {} because the job sounded less interesting than repairing things. Her opinion began to change when a man arrived with a desk lamp. He said it had stopped working after he moved house, but Lena noticed that the plug had come {} from the socket on the lamp itself. She pushed it back in and the light came on. The whole repair took {} a minute. Afterwards, Lena began asking every visitor when the problem had first {}. The answers often gave the volunteers a useful {} about what to check first.",
+  "words": [
+    { "options": ["grateful", "disappointed", "impressed", "relieved"], "answer": "disappointed" },
+    { "options": ["loose", "flat", "empty", "clear"], "answer": "loose" },
+    { "options": ["often", "twice", "mainly", "barely"], "answer": "barely" },
+    { "options": ["raised", "opened", "appeared", "followed"], "answer": "appeared" },
+    { "options": ["clue", "warning", "reward", "excuse"], "answer": "clue" }
+  ],
+  "bridge": {
+    "options": [
+      "The volunteers soon asked Lena to deal with every electrical repair herself.",
+      "The library decided to move the event somewhere with more room.",
+      "By lunchtime, Lena had realised that asking the right question was part of the repair itself.",
+      "When the lamp came on, the man decided to replace it anyway."
+    ],
+    "answer": "By lunchtime, Lena had realised that asking the right question was part of the repair itself."
+  },
+  "ending": "Later, a woman brought in a radio that kept switching itself off. Lena learnt that it only happened when the woman carried it by its handle. A volunteer lifted the radio and saw one of the batteries move. A strip of folded paper under the cover held the batteries in place. As the woman left, Lena wrote a note for the following week's team: Start by asking what changed.",
+  "highlights": [
+    { "prompt": "What did Lena notice about the lamp's plug?", "answer": "the plug had come loose from the socket on the lamp itself" },
+    { "prompt": "What advice did Lena leave for the next team?", "answer": "Start by asking what changed" }
+  ],
+  "idea": {
+    "options": [
+      "Simple repairs are a good way to teach people how to use tools.",
+      "The repair café worked best when it concentrated on electrical items.",
+      "Volunteers should exchange jobs so that everyone learns a new skill.",
+      "Finding out when and where a fault happens can help solve it."
+    ],
+    "answer": "Finding out when and where a fault happens can help solve it."
+  },
+  "title": {
+    "options": [
+      "The Questions That Helped Fix Things",
+      "A Repair Café Runs Out of Space",
+      "How to Prevent Radio Interference",
+      "Lena Learns to Fix a Kettle"
+    ],
+    "answer": "The Questions That Helped Fix Things"
+  }
+}

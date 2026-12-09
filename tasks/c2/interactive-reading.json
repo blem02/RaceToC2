@@ -1,0 +1,42 @@
+{
+  "opening": "A city commissioning a heat map might reasonably assume that its darkest patches identify the streets where shade would do the most good. Yet the readings on such a map often come from a satellite that measures the temperature of surfaces at the moment it passes overhead. A warehouse roof may {} the surrounding district on the map while exposing few people to heat. Conversely, a sloping street that looks relatively cool from above can feel {} at pavement level if its walls block the wind. Neither observation {} the satellite data. The discrepancy arises because the instrument is answering a different question from the one the planners have asked. Treating the two questions as interchangeable gives an apparently precise measurement a policy significance that the measurement itself cannot {}. More detailed imagery may improve the map's spatial {}, but it does not resolve that mismatch.",
+  "words": [
+    { "options": ["obscure", "outlast", "dominate", "enclose"], "answer": "dominate" },
+    { "options": ["oppressive", "elusive", "resilient", "erratic"], "answer": "oppressive" },
+    { "options": ["corroborates", "extrapolates", "distils", "invalidates"], "answer": "invalidates" },
+    { "options": ["inherit", "withstand", "warrant", "withhold"], "answer": "warrant" },
+    { "options": ["resolution", "conformity", "saturation", "continuity"], "answer": "resolution" }
+  ],
+  "bridge": {
+    "options": [
+      "Until satellite images can resolve individual paving stones, the fairest policy is to distribute shade evenly across every district.",
+      "An alternative is to use the map to decide where to look more closely, then check what people encounter on the ground.",
+      "A more reliable approach is to average the hottest satellite readings and treat the result as the temperature experienced by a typical pedestrian.",
+      "Warehouse districts therefore offer the clearest evidence of where small changes to the street would make the greatest difference."
+    ],
+    "answer": "An alternative is to use the map to decide where to look more closely, then check what people encounter on the ground."
+  },
+  "ending": "One planning team used this approach to compare two streets with similar surface temperatures. It placed sensors at pedestrian height and watched where residents paused or waited over the course of the afternoon. On the first street, most people crossed quickly and could move into shade on either side. On the second, people waiting for a bus had to spend several minutes in direct sun. A shelter at the stop barely registered on the next satellite image, yet it reduced the time passengers spent in direct sun. Had that image been the sole measure of success, the intervention would have looked like a poor investment. The map remained a good account of the surfaces it could see, even as the observations supplied a better account of who benefited.",
+  "highlights": [
+    { "prompt": "What does the satellite actually record, and when?", "answer": "the temperature of surfaces at the moment it passes overhead" },
+    { "prompt": "Which benefit of the bus shelter was largely invisible in the next satellite image?", "answer": "it reduced the time passengers spent in direct sun" }
+  ],
+  "idea": {
+    "options": [
+      "Heat maps can guide investigation, but planners need observations at street level to judge which changes will help people.",
+      "Finer satellite imagery can eventually replace field observations if it measures city surfaces at short enough intervals.",
+      "Personal observations are a fair basis for investment only when every district has identical access to shade.",
+      "Planners should judge each cooling project chiefly by whether it lowers the average surface temperature."
+    ],
+    "answer": "Heat maps can guide investigation, but planners need observations at street level to judge which changes will help people."
+  },
+  "title": {
+    "options": [
+      "How Satellites Track Changes in City Roofs",
+      "Why Bus Routes Need More Frequent Service",
+      "Why Cities Need a Finer Heat Map",
+      "What a Heat Map Misses at Street Level"
+    ],
+    "answer": "What a Heat Map Misses at Street Level"
+  }
+}

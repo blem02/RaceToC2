@@ -29,6 +29,7 @@ body {
 #wordReview,
 #selectExercise,
 #selectReview,
+#readingExercise,
 .race-board {
   padding: clamp(1rem, 3.5vw, 2.25rem);
   border: 1px solid #e8cadd;
@@ -97,6 +98,81 @@ body {
 #selectReview h2 { margin: 0; font-size: 1.25rem; }
 #selectReview > :last-child { margin-bottom: 0; }
 #selectReviewList { padding-inline-start: 1.625rem; }
+
+.reading-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--rose-ink);
+  font-size: 0.875rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-meta p, #readingTitle { margin: 0; }
+#readingTitle { font-size: clamp(1.25rem, 3vw, 1.55rem); }
+
+.reading-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: clamp(0.75rem, 3vw, 1.5rem);
+  margin: 0.75rem 0 1rem;
+}
+
+.reading-layout:has(#readingResponse[hidden]) { grid-template-columns: minmax(0, 1fr); }
+
+#readingPassage {
+  margin: 0;
+  border-color: #e8cadd;
+  background: #fff9fc;
+  font-size: 1rem;
+  white-space: pre-line;
+}
+
+#readingPassage::selection { color: #28132f; background: #e1cff6; }
+.reading-response p { margin: 0 0 0.75rem; }
+#readingPrompt { margin: 0.375rem 0 0; font-weight: 700; }
+
+#readingChoices label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #e8cadd;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+#readingChoices label + label { margin-top: 0.4rem; }
+#readingChoices label:not([data-outcome]):has(input:checked) { background: #f4eaf9; border-color: #946ca8; }
+#readingChoices label[data-outcome] { border-color: currentColor; }
+#readingChoices input { margin: 0; accent-color: #723b58; }
+#readingPassage select, #readingExcerpt {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.35em 0.5em;
+  border: 1px solid #946ca8;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+#readingExcerptLabel { font-weight: 700; }
+#readingExcerpt { display: block; min-height: 2rem; white-space: pre-line; }
+#readingFeedback {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+#readingWaiting { margin-bottom: 0; }
+
+@media (max-width: 42rem) {
+  .reading-layout { grid-template-columns: minmax(0, 1fr); }
+}
 
 .game-header:not(.hidden) {
   display: grid;
@@ -221,20 +297,42 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   box-shadow: 5px 5px var(--plum);
 }
 
-#endRace:not([hidden]) {
-  display: block;
+#endRace:not([hidden]), #finalRaceActions:not([hidden]) {
   position: sticky;
   top: 0.75rem;
   z-index: 1;
-  min-height: 2rem;
   margin: 0 0 0.5rem auto;
+}
+
+#endRace:not([hidden]) {
+  display: block;
+  min-height: 2rem;
   padding: 0.25rem 0.625rem;
-  background: #fffdfa;
-  box-shadow: 2px 2px var(--plum);
   font-size: 0.875rem;
 }
 
-#endRace:not([hidden]):hover:enabled { background: var(--pink); }
+#finalRaceActions:not([hidden]) {
+  display: flex;
+  width: max-content;
+  gap: 0.625rem;
+}
+
+#main:has(#raceBoard[data-replaying]) #finalRaceActions { display: none; }
+
+#finalRaceActions button {
+  min-width: 2.75rem;
+  padding: 0;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+button.race-action:enabled {
+  background: #fffdfa;
+  box-shadow: 2px 2px var(--plum);
+}
+
+button.race-action:hover:enabled { background: var(--pink); }
+#finalRaceError { color: var(--rose-ink); text-align: end; }
 
 #endRaceDialog {
   box-sizing: border-box;
@@ -287,12 +385,16 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   background: #fff9fc;
 }
 
-#lengthChoices { --segments: 3; }
+#modeStep .choices, #lengthChoices { --segments: 3; }
+
+#raceLengthFields { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 
 .choices:has(> :nth-child(2) > input:checked),
 .choices:has(> :nth-child(2)[aria-expanded="true"]) {
   --marker-position: 100%;
 }
+
+.choices:has(> :nth-child(3)[aria-expanded="true"]) { --marker-position: 200%; }
 
 .choices::before {
   content: "";
@@ -364,7 +466,7 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
 }
 
 @media (max-width: 24rem) {
-  #lengthChoices .choice { padding-inline: 0; font-size: 0.8125rem; }
+  :is(#modeStep, #lengthChoices) .choice { padding-inline: 0; font-size: 0.8125rem; }
 }
 
 @media (forced-colors: active) {

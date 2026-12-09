@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
+// REQ-READING-TASK-01, REQ-READING-PLAY-01
+const { loadReadingTask, gradeReadingStep } = require('./interactive-reading');
+
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
 // REQ-UI-PREVIEW-01
@@ -198,6 +201,8 @@ let raceId = 0;
 let raceTexts = null;
 // REQ-SELECT-BANK-01
 let selectWords = null;
+// REQ-READING-TASK-01
+let readingTask = null;
 
 // REQ-HOST-01
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
@@ -208,26 +213,31 @@ function getHostId() {
   return players.values().next().value?.id ?? null;
 }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
 function broadcastState() {
   const format = RACE_LENGTHS.get(raceLength);
   const isSelect = raceMode === 'select';
+  const isReading = raceMode === 'reading';
   const state = {
     type: 'state',
     phase,
     raceId: phase === 'lobby' ? null : raceId,
     hostId: getHostId(),
     mode: raceMode,
-    target: isSelect ? format.selectTotal : format?.target ?? null,
+    target: isReading ? readingTask.maxPoints : isSelect ? format.selectTotal : format?.target ?? null,
     difficulty,
     lengthLabel: format?.label ?? null,
     startsInMs: startDeadline === null ? null : Math.max(0, Math.ceil(startDeadline - performance.now())),
-    players: finalScores ?? (isSelect ? [...players.values()].map(({ id, name }) => ({ id, name })) : scoreboard())
+    players: finalScores ?? (isSelect || isReading
+      ? [...players.values()].map(({ id, name }) => ({ id, name })) : scoreboard())
   };
+  if (isReading) state.readingMinutes = readingTask.minutes;
   if (isSelect && phase === 'finished') state.selectWords = selectWords;
   for (const [ws, player] of players) {
     const personalState = { ...state, playerId: player.id };
-    if (!isSelect && phase === 'finished') personalState.missedWords = [...player.missedWords.values()];
+    if (phase === 'finished' && raceMode === 'race') {
+      personalState.missedWords = [...player.missedWords.values()];
+    }
     send(ws, personalState);
   }
 }
@@ -241,9 +251,10 @@ function scoreboard(includeOutcomes = false) {
     .sort((a, b) => b.score - a.score);
 }
 
-// REQ-SESSION-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-RACE-END-01
+// REQ-SESSION-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-RACE-END-01, REQ-READING-PLAY-01
 function resetPlayer(player) {
   clearTimeout(player.select?.timer);
+  clearTimeout(player.reading?.timer);
   Object.assign(player, {
     score: 0, passage: 0, nextAt: 0,
     taskBanks: new Map(raceTexts),
@@ -252,49 +263,108 @@ function resetPlayer(player) {
     retryQueue: [],
     lastText: null,
     round: null,
-    select: raceMode === 'select' ? { outcomes: [], deadline: null, timer: undefined } : null
+    select: raceMode === 'select' ? { outcomes: [], deadline: null, timer: undefined } : null,
+    reading: raceMode === 'reading' ? { answeredCount: 0, deadline: null, timer: undefined } : null
   });
 }
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01, REQ-READING-TASK-01
 function startGame(ws, mode, length, level) {
   try {
     if (mode === 'select') {
       selectWords = loadSelectWords(level, RACE_LENGTHS.get(length).selectTotal);
+    } else if (mode === 'reading') {
+      readingTask = loadReadingTask(TASK_FOLDERS.get(level));
     } else {
       raceTexts = loadTaskBanks(length, level);
     }
   } catch (error) {
     console.error('Could not load race tasks:', error);
-    send(ws, { type: 'start-error' });
+    send(ws, phase === 'finished' ? { type: 'repeat-error', raceId } : { type: 'start-error' });
     return;
   }
   raceMode = mode;
   raceLength = length;
   difficulty = level;
   raceId++;
+  finalScores = null;
+  for (const player of players.values()) resetPlayer(player);
   phase = 'starting';
   startDeadline = performance.now() + START_COUNTDOWN_MS;
   startTimer = setTimeout(beginRace, START_COUNTDOWN_MS);
   broadcastState();
 }
 
-// REQ-START-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01
+// REQ-START-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
 function beginRace() {
   startTimer = undefined;
   startDeadline = null;
   phase = 'running';
-  for (const [ws, player] of players) {
-    resetPlayer(player);
-    sendRound(ws, player);
-  }
+  for (const [ws, player] of players) sendRound(ws, player);
   broadcastState();
 }
 
-// REQ-PASSAGE-01, REQ-SELECT-PLAY-01
+// REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
 function sendRound(ws, player) {
   if (raceMode === 'select') sendSelectWord(ws, player);
-  else sendPassage(ws, player);
+  else if (raceMode === 'reading') {
+    const reading = player.reading;
+    reading.deadline = performance.now() + readingTask.minutes * 60_000;
+    const expire = () => {
+      const remaining = Math.ceil(reading.deadline - performance.now());
+      if (remaining > 0) reading.timer = setTimeout(expire, remaining);
+      else completeReading(ws, player);
+    };
+    reading.timer = setTimeout(expire, readingTask.minutes * 60_000);
+    sendReadingStep(ws, player);
+  } else sendPassage(ws, player);
+}
+
+// REQ-READING-PLAY-01, REQ-RACE-END-01
+function sendReadingStep(ws, player) {
+  const index = player.passage;
+  const { title, prompt, parts, options, passage } = readingTask.steps[index];
+  send(ws, {
+    type: 'reading-step', raceId, index, total: readingTask.steps.length,
+    timeMs: Math.max(0, Math.ceil(player.reading.deadline - performance.now())),
+    title, prompt, parts, options, passage
+  });
+}
+
+// REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function submitReading(ws, player, response) {
+  const index = player.passage;
+  if (index >= readingTask.steps.length || player.reading.answeredCount !== index) return;
+  if (performance.now() >= player.reading.deadline) {
+    completeReading(ws, player);
+    return;
+  }
+  const results = gradeReadingStep(readingTask.steps[index], response);
+  if (results === null) return;
+  player.reading.answeredCount++;
+  player.score += results.filter(({ correct }) => correct).length;
+  send(ws, { type: 'reading-result', raceId, index, results });
+}
+
+// REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function continueReading(ws, player) {
+  if (player.reading.answeredCount !== player.passage + 1) return;
+  player.passage++;
+  if (player.passage === readingTask.steps.length || performance.now() >= player.reading.deadline) {
+    completeReading(ws, player);
+  } else {
+    sendReadingStep(ws, player);
+  }
+}
+
+// REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function completeReading(ws, player) {
+  clearTimeout(player.reading.timer);
+  player.reading.timer = undefined;
+  player.passage = readingTask.steps.length;
+  const timedOut = player.reading.answeredCount < readingTask.steps.length;
+  if (finishFixedRaceIfReady()) broadcastState();
+  else send(ws, { type: 'reading-waiting', raceId, timedOut });
 }
 
 // REQ-SELECT-PLAY-01, REQ-RACE-END-01
@@ -338,28 +408,29 @@ function continueSelect(ws, player) {
   player.passage++;
   if (player.passage < selectWords.length) {
     sendSelectWord(ws, player);
-  } else if (finishSelectIfReady()) {
+  } else if (finishFixedRaceIfReady()) {
     broadcastState();
   } else {
     send(ws, { type: 'select-waiting', raceId });
   }
 }
 
-// REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
-function finishSelectIfReady() {
-  if (phase !== 'running' || raceMode !== 'select'
-    || ![...players.values()].every((player) => player.passage === selectWords.length)) return false;
+// REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function finishFixedRaceIfReady() {
+  const total = raceMode === 'select' ? selectWords.length : readingTask?.steps.length;
+  if (phase !== 'running' || !total
+    || ![...players.values()].every((player) => player.passage === total)) return false;
   finishGame();
   return true;
 }
 
-// REQ-SCORE-01, REQ-BOARD-01, REQ-SELECT-RESULT-01
+// REQ-SCORE-01, REQ-BOARD-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
 function finishGame() {
   finalScores = scoreboard(raceMode === 'select');
   phase = 'finished';
 }
 
-// REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
+// REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01
 function resetLobby() {
   clearTimeout(startTimer);
   startTimer = undefined;
@@ -371,6 +442,7 @@ function resetLobby() {
   difficulty = null;
   raceTexts = null;
   selectWords = null;
+  readingTask = null;
   for (const player of players.values()) resetPlayer(player);
 }
 
@@ -401,7 +473,7 @@ wss.on('connection', (ws) => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
-    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01
+    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
       const name = String(msg.name || '').trim().slice(0, 20)
@@ -418,12 +490,12 @@ wss.on('connection', (ws) => {
     const player = players.get(ws);
     if (!player) return;
 
-    // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01
+    // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-READING-TASK-01
     if (msg.type === 'start') {
-      if (phase === 'lobby' && player.id === getHostId() && (msg.mode === 'race' || msg.mode === 'select')
-        && RACE_LENGTHS.has(msg.length)
-        && TASK_FOLDERS.has(msg.difficulty)) {
-        startGame(ws, msg.mode, msg.length, msg.difficulty);
+      const validModeAndLength = msg.mode === 'reading' ? msg.length == null
+        : (msg.mode === 'race' || msg.mode === 'select') && RACE_LENGTHS.has(msg.length);
+      if (phase === 'lobby' && player.id === getHostId() && validModeAndLength && TASK_FOLDERS.has(msg.difficulty)) {
+        startGame(ws, msg.mode, msg.length ?? null, msg.difficulty);
       }
       return;
     }
@@ -438,13 +510,32 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    // REQ-PASSAGE-02, REQ-RACE-END-01, REQ-SELECT-PLAY-01
+    // REQ-RACE-END-01, REQ-LOBBY-HOST-01, REQ-START-01
+    if (msg.type === 'race-home' || msg.type === 'repeat-race') {
+      if (phase !== 'finished' || msg.raceId !== raceId || player.id !== getHostId()) return;
+      if (msg.type === 'race-home') {
+        resetLobby();
+        broadcastState();
+      } else {
+        startGame(ws, raceMode, raceLength, difficulty);
+      }
+      return;
+    }
+
+    // REQ-PASSAGE-02, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
     if (phase !== 'running' || msg.raceId !== raceId || msg.index !== player.passage) return;
 
     // REQ-SELECT-PLAY-01
     if (raceMode === 'select') {
       if (msg.type === 'select-answer' && typeof msg.real === 'boolean') gradeSelectWord(ws, player, msg.real);
       if (msg.type === 'select-next') continueSelect(ws, player);
+      return;
+    }
+
+    // REQ-READING-PLAY-01
+    if (raceMode === 'reading') {
+      if (msg.type === 'reading-answer') submitReading(ws, player, msg.selection ?? msg.answers);
+      if (msg.type === 'reading-next') continueReading(ws, player);
       return;
     }
 
@@ -496,12 +587,13 @@ wss.on('connection', (ws) => {
     }
   });
 
-  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
   ws.on('close', () => {
     clearTimeout(players.get(ws)?.select?.timer);
+    clearTimeout(players.get(ws)?.reading?.timer);
     players.delete(ws);
     if (players.size === 0) resetLobby();
-    else finishSelectIfReady();
+    else finishFixedRaceIfReady();
     broadcastState();
   });
 });

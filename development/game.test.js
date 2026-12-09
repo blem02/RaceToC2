@@ -23,9 +23,9 @@ const b2SprintAnswers = {
   coll: 'ected'
 };
 
-// REQ-HOST-01, REQ-UI-PREVIEW-01
-async function startServer(t) {
-  const server = spawn(process.execPath, ['game/server.js'], {
+// REQ-HOST-01, REQ-UI-PREVIEW-01, REQ-CI-01
+async function startServer(t, args = ['game/server.js']) {
+  const server = spawn(process.execPath, args, {
     cwd: path.join(__dirname, '..'),
     env: { ...process.env, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit']
@@ -80,13 +80,17 @@ async function connectPlayer(t, address) {
   };
 }
 
-// REQ-HOST-01, REQ-UI-PREVIEW-01
+// REQ-HOST-01, REQ-UI-PREVIEW-01, REQ-READING-PLAY-01, REQ-RACE-END-01
 test('serves the playable game, stylesheet, and illustration', { timeout: 10000 }, async (t) => {
   const address = await startServer(t);
   const page = await fetch(address);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /^text\/html/);
   const html = await page.text();
+  assert.match(html, /<output id="readingExcerpt"/);
+  assert.doesNotMatch(html, /id="readingReview"/);
+  assert.match(html, /id="raceHome"[^>]+aria-label="Home"[^>]*>\s*<span aria-hidden="true">⌂<\/span>/);
+  assert.match(html, /id="repeatRace"[^>]+aria-label="Repeat race"[^>]*>\s*<span aria-hidden="true">↻<\/span>/);
 
   for (const [asset, contentType] of [
     ['/assets/game.css', 'text/css'],
@@ -203,7 +207,7 @@ test('the countdown explains the selected race format and clears when the race s
 });
 
 // REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01
-test('the host sees the end-race confirmation and returns to a fresh setup', () => {
+test('the host can end an active race and gets Home and Repeat after results', () => {
   const elements = {
     banner: lobbyElement(),
     setup: { ...lobbyElement('hidden'), inert: true },
@@ -211,11 +215,14 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
     lengthStep: { ...lobbyElement(), reset() { this.wasReset = true; } },
     raceMode: { ...lobbyElement(), setAttribute(name, value) { this[name] = value; } },
     selectMode: { setAttribute(name, value) { this[name] = value; } },
+    readingMode: { setAttribute(name, value) { this[name] = value; } },
     difficultyStep: lobbyElement(),
     raceBriefing: lobbyElement('hidden'),
     passage: { replaceChildren() {} },
     review: { replaceChildren() {} },
-    raceBoard: { removeAttribute() {} },
+    raceBoard: { hasAttribute: () => false, removeAttribute() {} },
+    raceBriefingTitle: lobbyElement(),
+    repeatRace: lobbyElement(),
     selectReviewList: { replaceChildren() {} },
     wordReview: { hidden: false },
     wordReviewList: { replaceChildren() { this.cleared = true; } },
@@ -224,12 +231,17 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
       close() { this.open = false; }
     }
   };
-  const { renderState } = loadGameView(elements, { clearInterval() {} });
+  const { renderState, handle, useSocket } = loadGameView(elements, {
+    clearInterval() {}, setInterval() {}, performance: { now: () => 0 }, WebSocket: { OPEN: 1 }
+  });
+  const sent = [];
+  useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
   const running = { phase: 'running', raceId: 1, hostId: 1, lengthLabel: 'Sprint', difficulty: 'B2', target: 5 };
   renderState({ ...running, playerId: 2 });
   assert.equal(elements.endRace.hidden, true);
   renderState({ ...running, playerId: 1 });
   assert.equal(elements.endRace.hidden, false);
+  assert.equal(elements.finalRaceActions.hidden, true);
 
   elements.endRace.onclick();
   assert.equal(elements.endRaceDialog.open, true);
@@ -241,8 +253,34 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
     assert.equal(elements.confirmEndRace.disabled, disabled);
   }
 
+  const finished = { ...running, phase: 'finished', mode: 'race', players: [{ name: 'Racer', score: 5 }] };
+  renderState({ ...finished, playerId: 2 });
+  assert.equal(elements.finalRaceActions.hidden, true);
+  elements.raceHome.onclick();
+  assert.deepEqual(sent, []);
+  renderState({ ...finished, playerId: 1 });
+  assert.equal(elements.endRace.hidden, true);
+  assert.equal(elements.endRaceDialog.open, false);
+  assert.equal(elements.finalRaceActions.hidden, false);
+  elements.repeatRace.onclick();
+  elements.raceHome.onclick();
+  assert.deepEqual(sent, [{ type: 'repeat-race', raceId: 1 }]);
+  handle({ type: 'repeat-error', raceId: 1 });
+  assert.equal(elements.finalRaceError.hidden, false);
+  assert.equal(elements.repeatRace.disabled, false);
+  elements.repeatRace.onclick();
+  renderState({ ...running, phase: 'starting', raceId: 2, playerId: 1, startsInMs: 5000 });
+  assert.equal(elements.endRace.hidden, false);
+  assert.equal(elements.finalRaceActions.hidden, true);
+  assert.equal(elements.wordReview.hidden, true);
+  assert.equal(elements.finalRaceError.hidden, true);
+  assert.equal(elements.raceCountdown.textContent, 'Starts in 5 s');
+  renderState({ ...finished, playerId: 1, raceId: 2 });
+  elements.raceHome.onclick();
+  assert.deepEqual(sent.at(-1), { type: 'race-home', raceId: 2 });
   renderState({ phase: 'lobby', raceId: null, playerId: 1, hostId: 1 });
   assert.equal(elements.endRace.hidden, true);
+  assert.equal(elements.finalRaceActions.hidden, true);
   assert.equal(elements.endRaceDialog.open, false);
   assert.equal(elements.setup.inert, false);
   assert.ok(!elements.setup.classList.contains('hidden'));
@@ -252,13 +290,144 @@ test('the host sees the end-race confirmation and returns to a fresh setup', () 
   assert.equal(elements.lengthStep.wasReset, true);
   assert.equal(elements.raceMode['aria-expanded'], 'false');
   assert.equal(elements.selectMode['aria-expanded'], 'false');
+  assert.equal(elements.readingMode['aria-expanded'], 'false');
   assert.equal(elements.startRace.hidden, true);
   assert.equal(elements.startRace.disabled, false);
   assert.equal(elements.wordReview.hidden, true);
   assert.equal(elements.wordReviewList.cleared, true);
 });
 
-// REQ-CI-01, REQ-SETUP-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01
+// REQ-CI-01, REQ-READING-TASK-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
+test('Interactive Reading previews the bridge and highlights and shows feedback before continuing', () => {
+  const node = () => ({
+    ...lobbyElement(),
+    children: [],
+    dataset: {},
+    get firstElementChild() { return this.children[0] ?? null; },
+    setAttribute(name, value) { this[name] = value; },
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; }
+  });
+  const elements = Object.fromEntries([
+    'setup', 'raceLengthStep', 'difficultyStep', 'lengthHeading', 'difficultyHeading', 'raceMode', 'selectMode',
+    'readingMode', 'raceBriefing', 'readingTitle', 'readingChoices', 'lengthStep', 'startRace',
+    'banner', 'readingFeedback', 'readingContinue'
+  ].map((id) => [id, node()]));
+  elements.lengthStep.reset = () => {};
+  elements.lengthStep.matches = (selector) => selector === ':valid';
+  const text = {};
+  elements.readingPassage = { firstChild: text };
+  let selection;
+  const listeners = new Map();
+  const { handle, useSocket } = loadGameView(elements, {
+    performance: { now: () => 0 },
+    setInterval() {},
+    clearInterval() {},
+    matchMedia: () => ({ matches: false }),
+    document: {
+      createElement: node,
+      getSelection: () => selection,
+      addEventListener: (type, callback) => listeners.set(type, callback)
+    },
+    WebSocket: { OPEN: 1 },
+    FormData: class {
+      get(key) {
+        if (key === 'difficulty') return 'B2';
+        return elements.readingChoices.children.find((label) => label.firstElementChild.checked)?.firstElementChild.value;
+      }
+    }
+  });
+  const sent = [];
+  useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
+  const submit = { preventDefault() {}, currentTarget: elements.lengthStep };
+  elements.readingMode.onclick();
+  assert.ok(elements.raceLengthStep.classList.contains('hidden'));
+  assert.equal(elements.raceLengthFields.disabled, true);
+  assert.ok(!elements.difficultyStep.classList.contains('hidden'));
+  assert.equal(elements.startRace.hidden, true);
+  elements.difficultyStep.onchange({ currentTarget: elements.difficultyStep });
+  elements.lengthStep.onsubmit(submit);
+  assert.deepEqual(sent[0], { type: 'start', mode: 'reading', length: null, difficulty: 'B2' });
+
+  const passageWithGap = 'The room was dark.\n\n[Missing sentence]\n\nNow she could see the shelf.';
+  const bridgeOptions = ['Lena turned on the lamp.', 'Lena opened the curtains.', 'Lena went outside.'];
+  const bridgeStep = {
+    type: 'reading-step', raceId: 7, index: 1, total: 6, title: 'Complete the Passage',
+    prompt: 'Choose the sentence that fits.', passage: passageWithGap, options: [bridgeOptions], timeMs: 380_000
+  };
+  handle({ ...bridgeStep });
+  assert.equal(elements.readingPassage.textContent, passageWithGap);
+  elements.readingChoices.children.forEach((label, index) => {
+    label.children[0].onchange();
+    assert.equal(elements.readingPassage.textContent, passageWithGap.replace('[Missing sentence]', bridgeOptions[index]));
+  });
+  assert.equal(sent.length, 1, 'Previewing a sentence leaves it unsubmitted');
+
+  const readingSubmit = {
+    preventDefault() {},
+    currentTarget: { querySelectorAll: () => elements.readingChoices.children.map((label) => label.firstElementChild) }
+  };
+  const outcomes = () => elements.readingChoices.children.map(({ dataset }) => dataset.outcome);
+  for (const [chosen, expected] of [[1, ['correct', 'incorrect', undefined]], [0, ['correct', undefined, undefined]]]) {
+    handle({ ...bridgeStep });
+    const option = elements.readingChoices.children[chosen].firstElementChild;
+    option.checked = true;
+    option.onchange();
+    elements.readingForm.onsubmit(readingSubmit);
+    assert.deepEqual(sent.pop(), { type: 'reading-answer', raceId: 7, index: 1, answers: [bridgeOptions[chosen]] });
+    assert.ok(outcomes().every((outcome) => outcome === undefined));
+    handle({ type: 'reading-result', raceId: 7, index: 1, results: [{ answer: bridgeOptions[0], correct: chosen === 0 }] });
+    assert.deepEqual(outcomes(), expected);
+  }
+
+  handle({
+    type: 'reading-step', raceId: 7, index: 2, total: 6, title: 'Highlight the Answer',
+    prompt: 'Where was the lamp?', passage: 'The lamp was on the shelf.', timeMs: 370_000
+  });
+  assert.equal(elements.readingTimer.textContent, 'Time left 6:10');
+  assert.equal(elements.readingProgress.textContent, 'Question 3 of 6');
+  assert.equal(elements.readingHighlight.hidden, false);
+  assert.equal(elements.readingContinue.disabled, true);
+  const start = 'The lamp was on '.length;
+  const end = 'The lamp was on the shelf.'.length;
+  selection = { anchorNode: {}, focusNode: text, anchorOffset: end, focusOffset: start };
+  listeners.get('selectionchange')();
+  assert.equal(elements.readingExcerpt.textContent, 'No text selected.');
+  selection.anchorNode = text;
+  listeners.get('selectionchange')();
+  assert.equal(elements.readingExcerpt.textContent, 'the shelf.');
+  assert.equal(elements.readingContinue.disabled, false);
+  elements.readingForm.onsubmit(readingSubmit);
+  elements.readingForm.onsubmit(readingSubmit);
+  assert.deepEqual(sent.slice(1), [{ type: 'reading-answer', raceId: 7, index: 2, selection: { start, end } }]);
+  handle({ type: 'reading-result', raceId: 6, index: 2, results: [{ answer: 'on the shelf', correct: false }] });
+  assert.equal(elements.readingFeedback.hidden, true);
+  handle({ type: 'reading-result', raceId: 7, index: 2, results: [{ answer: 'on the shelf', correct: false }] });
+  assert.equal(elements.readingFeedback.hidden, false);
+  assert.equal(elements.readingFeedback.children[0].textContent, 'Incorrect');
+  assert.equal(elements.readingFeedback.children[1].textContent, 'Correct answer · on the shelf');
+  assert.equal(elements.readingContinue.textContent, 'Continue');
+  assert.equal(elements.readingProgress.textContent, 'Question 3 of 6');
+  elements.readingForm.onsubmit(readingSubmit);
+  assert.deepEqual(sent[2], { type: 'reading-next', raceId: 7, index: 2 });
+  handle({ type: 'reading-waiting', raceId: 7, timedOut: true });
+  assert.equal(elements.readingQuestion.hidden, false);
+  assert.equal(elements.readingFeedback.hidden, false);
+  assert.equal(elements.readingContinue.hidden, true);
+  assert.match(elements.readingWaiting.textContent, /Time’s up/);
+
+  handle({
+    type: 'state', phase: 'finished', mode: 'reading', raceId: 7, hostId: 1, playerId: 1,
+    players: [{ name: 'Racer', score: 1 }, { name: 'Guest', score: 1 }]
+  });
+  assert.equal(elements.readingExercise.hidden, true);
+  assert.equal(elements.raceBoard.hidden, false);
+  assert.equal(elements.endRace.hidden, true);
+  assert.equal(elements.finalRaceActions.hidden, false);
+  assert.match(elements.banner.textContent, /Racer, Guest share first place with 1 point/);
+});
+
+// REQ-CI-01, REQ-SETUP-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01, REQ-RACE-END-01
 test('Select enables Continue after feedback and reorders every lane before revealing the final ranks', () => {
   const node = () => ({
     ...lobbyElement(),
@@ -267,6 +436,7 @@ test('Select enables Continue after feedback and reorders every lane before reve
     style: { setProperty() {} },
     setAttribute(name, value) { this[name] = value; },
     getAttribute(name) { return this[name]; },
+    hasAttribute(name) { return Object.hasOwn(this, name); },
     toggleAttribute(name, value) { this[name] = value; },
     removeAttribute(name) { delete this[name]; },
     replaceChildren(...children) { this.children = children; },
@@ -354,6 +524,8 @@ test('Select enables Continue after feedback and reorders every lane before reve
   const order = () => board.children.map((lane) => lane.dataset.playerId);
   const ranks = () => board.children.map((lane) => lane.querySelector('.race-rank').textContent);
   handle(finished);
+  elements.repeatRace.onclick();
+  assert.equal(sent.length, 2, 'Repeat becomes available when the results are revealed');
   assert.equal(elements.selectExercise.hidden, true);
   assert.equal(elements.raceBoard.hidden, false);
   assert.deepEqual(order(), [1, 2, 3, 4, 5]);
@@ -387,6 +559,8 @@ test('Select enables Continue after feedback and reorders every lane before reve
   assert.equal(elements.banner.textContent, 'Taylor wins with 3 points!');
   assert.equal(elements.selectReviewList.children.length, 8);
   assert.equal(elements.selectReviewList.children[0].children[0].textContent, 'adequate');
+  elements.repeatRace.onclick();
+  assert.deepEqual(sent[2], { type: 'repeat-race', raceId: 7 });
 
   reduceMotion = true;
   handle({ ...finished, raceId: 8 });
@@ -725,7 +899,22 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
       passage = await racer.receive('passage');
     }
   }
-  racer.send({ type: 'end-race', raceId: passage.raceId, confirmation: 'end race' });
+  racer.send({ type: 'repeat-race', raceId: passage.raceId });
+  const repeated = await racer.receive('state');
+  assert.equal(repeated.phase, 'starting');
+  assert.notEqual(repeated.raceId, initialCountdown.raceId);
+  assert.equal(repeated.mode, 'race');
+  assert.equal(repeated.lengthLabel, 'Sprint');
+  assert.equal(repeated.difficulty, 'B2');
+  assert.deepEqual(repeated.players, opponentCountdown.players);
+  assert.deepEqual(await opponent.receive('state'), { ...repeated, playerId: opponentCountdown.playerId });
+  const freshPassage = await racer.receive('passage');
+  assert.equal(freshPassage.index, 0);
+  assert.equal(freshPassage.raceId, repeated.raceId);
+  assert.deepEqual(await opponent.receive('passage'), freshPassage);
+  assert.equal((await racer.receive('state')).phase, 'running');
+  await opponent.receive('state');
+  racer.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });
   const lobby = await racer.receive('state');
   assert.equal(lobby.phase, 'lobby');
   assert.equal(Object.hasOwn(lobby, 'missedWords'), false);
@@ -877,7 +1066,16 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   ]);
   assert.ok(finished.players.every(({ outcomes }) => outcomes.length === 10));
 
-  host.send({ type: 'end-race', raceId: first.raceId, confirmation: 'end race' });
+  host.send({ type: 'repeat-race', raceId: first.raceId });
+  const repeated = await together('starting');
+  assert.notEqual(repeated.raceId, first.raceId);
+  assert.equal(repeated.mode, 'select');
+  assert.equal(repeated.lengthLabel, 'Sprint');
+  assert.equal(repeated.difficulty, 'B2');
+  assert.equal(repeated.target, 10);
+  assert.deepEqual(repeated.players, running.players);
+  assert.equal(repeated.selectWords, undefined);
+  host.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });
   assert.equal((await together('lobby')).mode, null);
   host.send({ type: 'start', mode: 'select', length: 'long-distance', difficulty: 'C2' });
   const longStart = await together('starting');
@@ -903,4 +1101,178 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   assert.equal(longFinish.phase, 'finished');
   verifyBank(longFinish, c2, 20);
   assert.deepEqual(longFinish.players, [{ id: hostId, name: 'Host', score: 20, outcomes: Array(20).fill('correct') }]);
+  host.send({ type: 'race-home', raceId: longFinish.raceId });
+  assert.equal((await host.receive('state')).phase, 'lobby');
+});
+
+// REQ-CI-01, REQ-READING-TASK-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
+for (const [level, minutes] of [['B2', 7], ['C2', 8]]) {
+  test(`Interactive Reading serves all six ${level} questions and shares only final scores`, { timeout: 12_000 }, async (t) => {
+    const bank = require(`../tasks/${level.toLowerCase()}/interactive-reading.json`);
+    const address = await startServer(t);
+    const host = await connectPlayer(t, address);
+    const guest = await connectPlayer(t, address);
+    host.send({ type: 'join', name: 'Host' });
+    const { playerId: hostId } = await host.receive('state');
+    guest.send({ type: 'join', name: 'Guest' });
+    const { playerId: guestId } = await guest.receive('state');
+    await host.receive('state');
+
+    const start = { type: 'start', mode: 'reading', difficulty: level };
+    guest.send(start);
+    await guest.flush();
+    host.send({ ...start, length: 'sprint' });
+    await host.flush();
+    host.send(start);
+    const starting = await host.receive('state');
+    assert.deepEqual(await guest.receive('state'), { ...starting, playerId: guestId });
+    assert.equal(starting.phase, 'starting');
+    assert.equal(starting.lengthLabel, null);
+    assert.equal(starting.readingMinutes, minutes);
+    assert.equal(starting.target, bank.words.length + 5);
+
+    const { raceId } = starting;
+    const names = ['Complete the Sentences', 'Complete the Passage', 'Highlight the Answer',
+      'Highlight the Answer', 'Identify the Idea', 'Title the Passage'];
+    const correctWords = bank.words.map(({ answer }) => answer);
+    const answers = [correctWords, [bank.bridge.answer], ...bank.highlights.map(({ answer }) => [answer]),
+      [bank.idea.answer], [bank.title.answer]];
+    let gap = 0;
+    const firstParagraph = bank.opening.replaceAll('{}', () => correctWords[gap++]);
+    const fullPassage = [firstParagraph, bank.bridge.answer, bank.ending].join('\n\n');
+    const submit = (player, index, picks, id = raceId) =>
+      player.send({ type: 'reading-answer', raceId: id, index, answers: picks });
+    const highlight = (player, index, start, end) =>
+      player.send({ type: 'reading-answer', raceId, index, selection: { start, end } });
+    const advance = (player, index, id = raceId) => player.send({ type: 'reading-next', raceId: id, index });
+    const expectFeedback = async (player, index, wrongAnswerIndex) => {
+      assert.deepEqual(await player.receive('reading-result'), {
+        type: 'reading-result', raceId, index,
+        results: answers[index].map((answer, answerIndex) => ({ answer, correct: answerIndex !== wrongAnswerIndex }))
+      });
+    };
+    let remaining = minutes * 60_000;
+
+    for (let index = 0; index < names.length; index++) {
+      const { timeMs, ...step } = await host.receive('reading-step');
+      const { timeMs: guestRemaining, ...guestStep } = await guest.receive('reading-step');
+      assert.deepEqual(guestStep, step);
+      assert.equal(step.index, index);
+      assert.equal(step.title, names[index]);
+      assert.equal(step.total, names.length);
+      assert.ok(!Object.hasOwn(step, 'answers'));
+      assert.ok(timeMs <= remaining && timeMs > minutes * 60_000 - 10_000);
+      if (index === 1) assert.ok(remaining - timeMs >= 40, 'Advancing preserves the passage deadline');
+      assert.ok(Math.abs(guestRemaining - timeMs) < 1000);
+      remaining = timeMs;
+
+      if (index === 0) {
+        assert.deepEqual(step.parts, bank.opening.split('{}'));
+        assert.equal(step.passage, undefined);
+        const running = await host.receive('state');
+        assert.deepEqual(await guest.receive('state'), { ...running, playerId: guestId });
+        assert.equal(running.phase, 'running');
+        assert.deepEqual(running.players, [{ id: hostId, name: 'Host' }, { id: guestId, name: 'Guest' }]);
+        assert.equal(running.readingReview, undefined);
+        submit(host, index, answers[index], raceId - 1);
+        submit(host, index, ['not a valid choice']);
+        await delay(50);
+      } else {
+        assert.equal(step.passage, index === 1
+          ? [firstParagraph, '[Missing sentence]', bank.ending].join('\n\n') : fullPassage);
+      }
+
+      advance(host, index);
+      if (index === 2 || index === 3) {
+        const answer = answers[index][0];
+        const start = fullPassage.indexOf(answer);
+        const end = start + answer.length;
+        submit(host, index, [answer]);
+        highlight(host, index, -1, end);
+        highlight(host, index, start, fullPassage.length + 1);
+        highlight(host, index, start, index === 2 ? end + 1 : end);
+        highlight(host, index, start, end);
+        highlight(guest, index, start, end);
+      } else {
+        submit(host, index, answers[index]);
+        submit(host, index, answers[index]);
+        const guestPicks = [...answers[index]];
+        if (index < 2) guestPicks[0] = step.options[0].find((option) => option !== guestPicks[0]);
+        submit(guest, index, guestPicks);
+      }
+      await expectFeedback(host, index);
+      await expectFeedback(guest, index, index < 2 ? 0 : undefined);
+      if (index === 0) advance(host, index, raceId - 1);
+      advance(host, index);
+      if (index === 5) assert.equal((await host.receive('reading-waiting')).timedOut, false);
+      advance(guest, index);
+    }
+
+    const finished = await host.receive('state');
+    const guestFinished = await guest.receive('state');
+    assert.equal(finished.phase, 'finished');
+    assert.deepEqual(finished.players, [
+      { id: hostId, name: 'Host', score: starting.target },
+      { id: guestId, name: 'Guest', score: starting.target - 2 }
+    ]);
+    assert.equal(finished.readingReview, undefined);
+    assert.deepEqual(guestFinished, { ...finished, playerId: guestId });
+    guest.send({ type: 'race-home', raceId });
+    guest.send({ type: 'repeat-race', raceId });
+    await guest.flush();
+    host.send({ type: 'race-home', raceId: raceId - 1 });
+    host.send({ type: 'repeat-race', raceId: raceId - 1 });
+    await host.flush();
+
+    if (level === 'C2') {
+      host.send({ type: 'repeat-race', raceId });
+      host.send({ type: 'repeat-race', raceId });
+      const repeated = await host.receive('state');
+      assert.equal(repeated.phase, 'starting');
+      assert.equal(repeated.raceId, raceId + 1);
+      assert.equal(repeated.mode, 'reading');
+      assert.equal(repeated.difficulty, 'C2');
+      assert.equal(repeated.lengthLabel, null);
+      assert.equal(repeated.readingMinutes, minutes);
+      assert.deepEqual(await guest.receive('state'), { ...repeated, playerId: guestId });
+      host.send({ type: 'race-home', raceId: repeated.raceId });
+      host.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });
+    } else {
+      host.send({ type: 'race-home', raceId });
+    }
+    const lobby = await host.receive('state');
+    assert.equal(lobby.mode, null);
+    assert.equal(lobby.phase, 'lobby');
+  });
+}
+
+// REQ-CI-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+test('Interactive Reading ends when the shared question timer expires and keeps earned points', { timeout: 12_000 }, async (t) => {
+  const address = await startServer(t, ['-e', `
+    const reading = require('./game/interactive-reading');
+    const loadTask = reading.loadReadingTask;
+    reading.loadReadingTask = (folder) => ({ ...loadTask(folder), minutes: 0.02 });
+    require('./game/server');
+  `]);
+  const player = await connectPlayer(t, address);
+  player.send({ type: 'join', name: 'Racer' });
+  await player.receive('state');
+  player.send({ type: 'start', mode: 'reading', difficulty: 'B2' });
+  await player.receive('state');
+  const { raceId } = await player.receive('reading-step');
+  await player.receive('state');
+
+  const { words, bridge } = require('../tasks/b2/interactive-reading.json');
+  player.send({ type: 'reading-answer', raceId, index: 0, answers: words.map(({ answer }) => answer) });
+  const feedback = await player.receive('reading-result');
+  assert.equal(feedback.index, 0);
+  assert.ok(feedback.results.every(({ correct }) => correct));
+  const finished = await player.receive('state');
+  assert.equal(finished.phase, 'finished');
+  assert.equal(finished.players[0].score, words.length);
+  assert.equal(finished.readingReview, undefined);
+  player.send({ type: 'reading-next', raceId, index: 0 });
+  player.send({ type: 'reading-answer', raceId, index: 1, answers: [bridge.answer] });
+  player.send({ type: 'end-race', raceId, confirmation: 'end race' });
+  assert.equal((await player.receive('state')).phase, 'lobby');
 });
