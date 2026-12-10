@@ -6,6 +6,8 @@
   --accent-fill: linear-gradient(115deg, #f3c5d1, #cebdf1);
   --accent-hover-overlay: linear-gradient(#fff5, #fff5);
   --pink: #ff74bd;
+  --track-fill: #f1e7f8;
+  --lavender-hover: #eee3f5;
 }
 
 html {
@@ -65,7 +67,7 @@ body {
   box-sizing: border-box;
   margin: 0.75rem auto 1rem;
   border-color: #d5c1e0;
-  background: #fff9fc;
+  background: var(--track-fill);
   font-size: clamp(1.5rem, 7vw, 2.75rem);
   font-weight: 800;
   overflow-wrap: anywhere;
@@ -78,6 +80,8 @@ body {
 }
 
 .select-answers button { min-width: 6rem; }
+.select-answers button:enabled { background: #fffdf8; }
+.select-answers button:hover:enabled { background: var(--lavender-hover); }
 .select-answers span { margin-right: 0.25em; }
 
 #selectFeedback {
@@ -392,7 +396,7 @@ button.race-action:hover:enabled { background: var(--pink); }
   padding: var(--track-inset);
   border: 2px solid var(--plum);
   border-radius: 0.875rem;
-  background: #fff9fc;
+  background: var(--track-fill);
 }
 
 #modeStep .choices, #lengthChoices { --segments: 3; }
@@ -467,7 +471,7 @@ button.race-action:hover:enabled { background: var(--pink); }
 
 @media (hover: hover) {
   .choice:is(button:enabled, :has(input:enabled)):hover {
-    background: var(--choice-hover-fill, linear-gradient(115deg, #f3c5d173, #cebdf173)) padding-box;
+    background: var(--choice-hover-fill, var(--lavender-hover)) padding-box;
   }
 
   :is(#startRace, #submitBtn):hover:enabled {
@@ -587,7 +591,7 @@ button.race-action:hover:enabled { background: var(--pink); }
   padding: 0.25rem var(--road-inset);
   border: 1px solid #ba9ccc;
   border-radius: 0.45rem;
-  background: #f1e7f8;
+  background: var(--track-fill);
 }
 
 .race-lane[data-self] .race-road { border-color: #77518b; }
