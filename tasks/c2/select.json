@@ -34,5 +34,23 @@
     "perscindary",
     "precidantrous",
     "recortitant"
-  ]
+  ],
+  "meanings": {
+    "abstruse": "difficult to understand",
+    "assiduous": "showing steady care and effort",
+    "byzantine": "so complicated that it is difficult to follow",
+    "compunction": "a feeling of guilt or unease about doing something wrong",
+    "deleterious": "harmful",
+    "equivocal": "unclear because it can be understood in more than one way",
+    "exculpate": "to show that someone is free from blame",
+    "exigency": "an urgent need or demand",
+    "fastidious": "very attentive to detail and hard to please",
+    "incontrovertible": "impossible to dispute or deny",
+    "irascible": "easily angered",
+    "mendacious": "dishonest or untruthful",
+    "obdurate": "stubbornly refusing to change an opinion or course of action",
+    "perfunctory": "done with little care or interest, simply because it is expected",
+    "recalcitrant": "resisting rules or authority",
+    "vicissitude": "an unexpected change in circumstances, often an unwelcome one"
+  }
 }

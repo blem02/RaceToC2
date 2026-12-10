@@ -514,12 +514,19 @@ test('Select enables Continue after feedback and reorders every lane before reve
   const finished = { ...state, phase: 'finished',
     players: [
       { id: 3, name: 'Taylor', score: 3, outcomes: ['timeout', 'incorrect', 'correct', 'correct', ...Array(5).fill('incorrect'), 'correct'] },
-      { id: 1, name: 'Racer', score: 2, outcomes: ['incorrect', 'correct', 'correct', ...Array(7).fill('incorrect')] },
+      { id: 1, name: 'Racer', score: 2, outcomes: ['incorrect', 'correct', 'correct', 'timeout', ...Array(6).fill('incorrect')] },
       { id: 2, name: 'Guest', score: 1, outcomes: ['correct', ...Array(9).fill('incorrect')] },
       { id: 4, name: 'Robin', score: 1, outcomes: [...Array(9).fill('incorrect'), 'correct'] },
       { id: 5, name: 'Sam', score: 0, outcomes: Array(10).fill('incorrect') }
     ],
-    selectWords: [{ word: 'adequate', real: true }, ...Array(9).fill({ word: 'reliable', real: true })]
+    selectWords: [
+      { word: 'adequate', real: true, meaning: 'good enough for what is needed' },
+      { word: 'reliable', real: true, meaning: 'able to be trusted' },
+      { word: 'cautious', real: true, meaning: 'careful to avoid risks or mistakes' },
+      { word: 'cordevate', real: false },
+      { word: 'efficient', real: true },
+      ...Array(5).fill({ word: 'cordevate', real: false })
+    ]
   };
   const order = () => board.children.map((lane) => lane.dataset.playerId);
   const ranks = () => board.children.map((lane) => lane.querySelector('.race-rank').textContent);
@@ -558,7 +565,13 @@ test('Select enables Continue after feedback and reorders every lane before reve
   assert.match(racerOutcomes.children[0].title, /Word 1, adequate, Incorrect/);
   assert.equal(elements.banner.textContent, 'Taylor wins with 3 points!');
   assert.equal(elements.selectReviewList.children.length, 8);
-  assert.equal(elements.selectReviewList.children[0].children[0].textContent, 'adequate');
+  const [missedReal, missedInvented, missedWithoutMeaning] = elements.selectReviewList.children;
+  assert.equal(missedReal.children[0].textContent, 'adequate');
+  assert.equal(missedReal.children[1], ' · good enough for what is needed');
+  assert.equal(missedInvented.children[0].textContent, 'cordevate');
+  assert.equal(missedInvented.children[1], ' · Made-up word');
+  assert.equal(missedWithoutMeaning.children[0].textContent, 'efficient');
+  assert.equal(missedWithoutMeaning.children[1], ' · Real word');
   elements.repeatRace.onclick();
   assert.deepEqual(sent[2], { type: 'repeat-race', raceId: 7 });
 
@@ -1001,10 +1014,23 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   };
   const b2 = require('../tasks/b2/select.json');
   const c2 = require('../tasks/c2/select.json');
+  for (const { real, invented, meanings } of [b2, c2]) {
+    assert.ok(Array.isArray(real) && Array.isArray(invented), 'Both Select word lists must stay compatible with older running servers');
+    assert.deepEqual(Object.keys(meanings).sort(), [...real].sort());
+    assert.ok(Object.values(meanings).every((meaning) => typeof meaning === 'string' && meaning.trim()));
+  }
   const verifyBank = ({ selectWords }, bank, total) => {
     assert.equal(new Set(selectWords.map(({ word }) => word)).size, total);
     assert.equal(selectWords.filter(({ real }) => real).length, total / 2);
-    for (const { word, real } of selectWords) assert.ok(bank[real ? 'real' : 'invented'].includes(word));
+    for (const { word, real, meaning } of selectWords) {
+      if (real) {
+        assert.ok(bank.real.includes(word));
+        assert.equal(meaning, bank.meanings[word]);
+      } else {
+        assert.ok(bank.invented.includes(word));
+        assert.equal(meaning, undefined);
+      }
+    }
   };
 
   host.send({ type: 'start', mode: 'select', length: 'sprint', difficulty: 'B2' });
@@ -1018,6 +1044,7 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   assert.equal(first.timeMs, 5000);
   assert.equal(first.index, 0);
   assert.equal(Object.hasOwn(first, 'real'), false);
+  assert.equal(Object.hasOwn(first, 'meaning'), false);
   const running = await together('running');
   assert.deepEqual(running.players, [{ id: hostId, name: 'Host' }, { id: guestId, name: 'Guest' }]);
   assert.equal(Object.hasOwn(running, 'selectWords'), false);

@@ -72,10 +72,10 @@ function shuffle(items) {
   return shuffled;
 }
 
-// REQ-SELECT-BANK-01
+// REQ-SELECT-BANK-01, REQ-SELECT-RESULT-01
 function loadSelectWords(level, total) {
   const file = path.join(__dirname, '..', 'tasks', TASK_FOLDERS.get(level), 'select.json');
-  const { real, invented } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const { real, invented, meanings } = JSON.parse(fs.readFileSync(file, 'utf8'));
   const perList = total / 2;
   if ([real, invented].some((list) => !Array.isArray(list) || list.length < perList)) {
     throw new Error(`The word lists in ${file} need at least ${perList} words each`);
@@ -85,7 +85,10 @@ function loadSelectWords(level, total) {
     throw new Error(`The word lists in ${file} need distinct lowercase words`);
   }
   return shuffle([
-    ...shuffle(real).slice(0, perList).map((word) => ({ word, real: true })),
+    ...shuffle(real).slice(0, perList).map((word) => {
+      const meaning = meanings?.[word];
+      return { word, real: true, meaning: typeof meaning === 'string' ? meaning.trim() || undefined : undefined };
+    }),
     ...shuffle(invented).slice(0, perList).map((word) => ({ word, real: false }))
   ]);
 }

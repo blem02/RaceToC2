@@ -34,5 +34,23 @@
     "prendable",
     "remalitive",
     "tovalent"
-  ]
+  ],
+  "meanings": {
+    "adequate": "good enough for what is needed",
+    "affordable": "cheap enough for someone to pay for",
+    "beneficial": "helpful or producing a good result",
+    "cautious": "careful to avoid risks or mistakes",
+    "consequence": "a result of an action or event",
+    "decline": "to become smaller, weaker, or less common",
+    "deliberate": "done on purpose",
+    "efficient": "working well without wasting time or effort",
+    "frequent": "happening often",
+    "hesitant": "unsure or slow to act because of doubt",
+    "maintain": "to keep something in good condition or at the same level",
+    "negotiate": "to discuss something in order to reach an agreement",
+    "obstacle": "something that makes it harder to make progress",
+    "persuade": "to convince someone to do or believe something",
+    "reluctant": "unwilling or hesitant to do something",
+    "reliable": "able to be trusted to work or do what is expected"
+  }
 }

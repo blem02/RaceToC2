@@ -262,7 +262,7 @@
   <section id="selectReview" aria-labelledby="selectReviewHeading" hidden>
     <h2 id="selectReviewHeading">Your missed words</h2>
     <p id="selectReviewEmpty" hidden>You got every word right.</p>
-    <ol id="selectReviewList"></ol>
+    <ul id="selectReviewList"></ul>
   </section>
   <dialog id="endRaceDialog" aria-labelledby="endRaceHeading" aria-describedby="endRaceDescription">
     <form id="endRaceForm">
@@ -1031,12 +1031,12 @@ function renderSelectReview(player, words) {
   if (!player) return;
   player.outcomes.forEach((outcome, index) => {
     if (outcome === 'correct') return;
-    const { word, real } = words[index];
+    const { word, real, meaning } = words[index];
     const item = document.createElement('li');
     const term = document.createElement('strong');
     term.textContent = word;
-    item.value = index + 1;
-    item.append(term, ` · ${real ? 'Real word' : 'Invented word'} · ${selectOutcomes[outcome].label}`);
+    const explanation = real ? meaning ?? 'Real word' : 'Made-up word';
+    item.append(term, ` · ${explanation}`);
     list.append(item);
   });
   $('selectReviewEmpty').hidden = list.children.length > 0;
