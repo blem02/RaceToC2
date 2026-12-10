@@ -124,11 +124,15 @@
 <div id="main" class="hidden">
   <button id="endRace" class="race-action" type="button" aria-haspopup="dialog" hidden>End race</button>
   <div id="finalRaceActions" hidden>
-    <button id="raceHome" class="race-action" type="button" aria-label="Home" title="Return to the lobby">
-      <span aria-hidden="true">⌂</span>
-    </button>
     <button id="repeatRace" class="race-action" type="button" aria-label="Repeat race" title="Repeat race">
-      <span aria-hidden="true">↻</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66L19 8m0-4v4h-4"/>
+      </svg>
+    </button>
+    <button id="raceHome" class="race-action" type="button" aria-label="Home" title="Return to the lobby">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 11 12 4l8 7M7 9v11h10V9"/>
+      </svg>
     </button>
   </div>
   <p id="finalRaceError" role="status" hidden>Could not load exercises. Try again.</p>

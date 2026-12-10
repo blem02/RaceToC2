@@ -320,10 +320,20 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
 #main:has(#raceBoard[data-replaying]) #finalRaceActions { display: none; }
 
 #finalRaceActions button {
+  display: grid;
+  place-items: center;
   min-width: 2.75rem;
   padding: 0;
-  font-size: 1.65rem;
-  line-height: 1;
+}
+
+#finalRaceActions svg {
+  width: 1.65rem;
+  height: 1.65rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button.race-action:enabled {

@@ -89,8 +89,8 @@ test('serves the playable game, stylesheet, and illustration', { timeout: 10000 
   const html = await page.text();
   assert.match(html, /<output id="readingExcerpt"/);
   assert.doesNotMatch(html, /id="readingReview"/);
-  assert.match(html, /id="raceHome"[^>]+aria-label="Home"[^>]*>\s*<span aria-hidden="true">⌂<\/span>/);
-  assert.match(html, /id="repeatRace"[^>]+aria-label="Repeat race"[^>]*>\s*<span aria-hidden="true">↻<\/span>/);
+  assert.match(html, /id="raceHome"[^>]+aria-label="Home"[^>]*>\s*<svg[^>]+aria-hidden="true"/);
+  assert.match(html, /id="repeatRace"[^>]+aria-label="Repeat race"[^>]*>\s*<svg[^>]+aria-hidden="true"/);
 
   for (const [asset, contentType] of [
     ['/assets/game.css', 'text/css'],
