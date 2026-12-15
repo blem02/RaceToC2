@@ -14,19 +14,9 @@ const gameAssets = new Map([
   ['/assets/game.css', 'text/css; charset=utf-8'],
   ['/assets/reading-spiral.png', 'image/png'],
 ]);
-// REQ-SESSION-01
-const ANIMAL_NAMES = [
-  'Lazy Sloth',
-  'Busy Bee',
-  'Curious Otter',
-  'Sneaky Fox',
-  'Sleepy Koala',
-  'Speedy Hare',
-  'Cheerful Penguin',
-  'Grumpy Badger',
-  'Brave Squirrel',
-  'Dapper Duck'
-];
+// REQ-VEHICLE-01
+const VEHICLES = new Set(['car', 'motorcycle']);
+const PAINTS = new Set(['pink', 'blue', 'peach', 'mint', 'lilac', 'yellow']);
 // REQ-REVIEW-01
 const REVIEW_MS_PER_ERROR = 1000;
 const SPRINT_REVIEW_MS_PER_ERROR = 5000;
@@ -245,12 +235,12 @@ function broadcastState() {
   }
 }
 
-// REQ-BOARD-01, REQ-SELECT-RESULT-01
+// REQ-BOARD-01, REQ-VEHICLE-01, REQ-SELECT-RESULT-01
 function scoreboard(includeOutcomes = false) {
   return [...players.values()]
-    .map(({ id, name, score, select }) => includeOutcomes
-      ? { id, name, score, outcomes: [...select.outcomes] }
-      : { id, name, score })
+    .map(({ id, name, vehicle, paint, score, select }) => includeOutcomes
+      ? { id, name, vehicle, paint, score, outcomes: [...select.outcomes] }
+      : { id, name, vehicle, paint, score })
     .sort((a, b) => b.score - a.score);
 }
 
@@ -476,12 +466,17 @@ wss.on('connection', (ws) => {
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
 
-    // REQ-SESSION-01, REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+    // REQ-SESSION-01, REQ-VEHICLE-01, REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
     if (msg.type === 'join') {
       if (players.has(ws)) return;
-      const name = String(msg.name || '').trim().slice(0, 20)
-        || ANIMAL_NAMES[Math.floor(Math.random() * ANIMAL_NAMES.length)];
-      const player = { id: nextPlayerId++, name };
+      const name = typeof msg.name === 'string' ? msg.name.trim().slice(0, 20) : '';
+      if (!name) {
+        send(ws, { type: 'join-error' });
+        return;
+      }
+      const vehicle = VEHICLES.has(msg.vehicle) ? msg.vehicle : 'car';
+      const paint = PAINTS.has(msg.paint) ? msg.paint : 'pink';
+      const player = { id: nextPlayerId++, name, vehicle, paint };
       resetPlayer(player);
       players.set(ws, player);
       if (phase === 'running') sendRound(ws, player);
@@ -592,8 +587,10 @@ wss.on('connection', (ws) => {
 
   // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-LOBBY-HOST-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
   ws.on('close', () => {
-    clearTimeout(players.get(ws)?.select?.timer);
-    clearTimeout(players.get(ws)?.reading?.timer);
+    const player = players.get(ws);
+    if (!player) return;
+    clearTimeout(player.select?.timer);
+    clearTimeout(player.reading?.timer);
     players.delete(ws);
     if (players.size === 0) resetLobby();
     else finishFixedRaceIfReady();

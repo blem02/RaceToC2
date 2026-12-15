@@ -104,17 +104,26 @@ test('serves the playable game, stylesheet, and illustration', { timeout: 10000 
   }
 });
 
-// REQ-SESSION-01
-test('assigns an animal name when a player joins without a name', { timeout: 10000 }, async (t) => {
+// REQ-CI-01, REQ-SESSION-01, REQ-VEHICLE-01, REQ-LOBBY-HOST-01
+test('requires a display name and shares validated vehicle choices', { timeout: 10000 }, async (t) => {
   const address = await startServer(t);
-  for (const name of [undefined, '', '   ']) {
-    const player = await connectPlayer(t, address);
-    player.send({ type: 'join', name });
-    const state = await player.receive('state');
-    const joined = state.players.find(({ id }) => id === state.playerId);
-    assert.match(joined.name, /^[a-z]+ [a-z]+$/i);
-    assert.ok(joined.name.length <= 20);
+  const host = await connectPlayer(t, address);
+  for (const name of [undefined, '', '   ', 42]) {
+    host.send({ type: 'join', name });
+    await host.receive('join-error');
   }
+  host.send({ type: 'join', name: '  Dapper Duck  ', vehicle: 'motorcycle', paint: 'lilac' });
+  const { playerId: hostId, players } = await host.receive('state');
+  assert.deepEqual(players, [{ id: hostId, name: 'Dapper Duck', vehicle: 'motorcycle', paint: 'lilac', score: 0 }]);
+
+  const guest = await connectPlayer(t, address);
+  guest.send({ type: 'join', name: 'Guest', vehicle: 'truck', paint: '#ffffff' });
+  const lobby = await guest.receive('state');
+  assert.equal(lobby.hostId, hostId);
+  assert.deepEqual(lobby.players, [
+    ...players, { id: lobby.playerId, name: 'Guest', vehicle: 'car', paint: 'pink', score: 0 }
+  ]);
+  assert.deepEqual((await host.receive('state')).players, lobby.players);
 });
 
 // REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01, REQ-RACE-END-01, REQ-ENTRY-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01
@@ -134,6 +143,77 @@ function loadGameView(elements, browserGlobals = {}) {
     }
   });
 }
+
+// REQ-CI-01, REQ-JOIN-01, REQ-SESSION-01, REQ-VEHICLE-01
+test('the join form suggests editable names, switches vehicles on the preview, and submits both choices', () => {
+  const name = {
+    value: '   ',
+    focus() { this.focused = true; },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; }
+  };
+  const preview = {
+    dataset: { vehicle: 'car', paint: 'pink' },
+    setAttribute(name, value) { this[name] = value; }
+  };
+  const elements = {
+    name,
+    vehiclePreview: preview,
+    joinBtn: { replaceChildren() {} }
+  };
+  let connection;
+  let joinMessage;
+  loadGameView(elements, {
+    Math: Object.assign(Object.create(Math), { random: () => 0 }),
+    FormData: Map,
+    document: { createElement: () => ({ setAttribute() {} }) },
+    location: { protocol: 'http:', host: 'localhost' },
+    setTimeout() {},
+    clearTimeout() {},
+    WebSocket: class {
+      constructor() { connection = this; }
+      send(payload) { joinMessage = JSON.parse(payload); }
+      close() { this.onclose(); }
+    }
+  });
+  const submit = { preventDefault() {}, currentTarget: [['paint', 'mint']] };
+  elements.login.onsubmit(submit);
+  assert.equal(connection, undefined);
+  assert.equal(name.focused, true);
+  assert.equal(name['aria-invalid'], 'true');
+  assert.equal(elements.nameError.textContent, 'Enter a name to join.');
+
+  elements.randomName.onclick();
+  assert.equal(name.value, 'Lazy Sloth');
+  assert.equal(elements.nameError.textContent, '');
+  assert.equal(name['aria-invalid'], undefined);
+  elements.randomName.onclick();
+  assert.equal(name.value, 'Busy Bee');
+  name.value = '  Busy Racer  ';
+
+  elements.vehiclePaint.onchange({ target: { value: 'mint', getAttribute: () => 'Mint green' } });
+  assert.equal(elements.paintName.textContent, 'Mint green');
+  preview.onclick({ currentTarget: preview });
+  assert.deepEqual(preview.dataset, { vehicle: 'motorcycle', paint: 'mint' });
+  assert.equal(elements.vehicleName.textContent, 'Motorcycle');
+  assert.equal(preview['aria-label'], 'Motorcycle. Switch vehicle to car');
+  preview.onclick({ currentTarget: preview });
+  assert.deepEqual(preview.dataset, { vehicle: 'car', paint: 'mint' });
+  assert.equal(elements.vehicleName.textContent, 'Car');
+  preview.onclick({ currentTarget: preview });
+  elements.login.onsubmit(submit);
+  connection.onopen();
+  assert.deepEqual(joinMessage, { type: 'join', name: 'Busy Racer', vehicle: 'motorcycle', paint: 'mint' });
+  connection.close();
+  assert.equal(elements.joinFields.disabled, false);
+  assert.equal(elements.joinStatus.textContent, 'Connection lost. Can’t join the lobby.');
+  assert.equal(elements.nameError.textContent, '');
+
+  elements.login.onsubmit(submit);
+  connection.onmessage({ data: JSON.stringify({ type: 'join-error' }) });
+  assert.equal(elements.joinStatus.textContent, '');
+  assert.equal(elements.nameError.textContent, 'Enter a name to join.');
+});
 
 // REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01
 function lobbyElement(...classNames) {
@@ -427,7 +507,7 @@ test('Interactive Reading previews the bridge and highlights and shows feedback 
   assert.match(elements.banner.textContent, /Racer, Guest share first place with 1 point/);
 });
 
-// REQ-CI-01, REQ-SETUP-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01, REQ-RACE-END-01
+// REQ-CI-01, REQ-SETUP-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-BOARD-01, REQ-RACE-END-01, REQ-VEHICLE-01
 test('Select enables Continue after feedback and reorders every lane before revealing the final ranks', () => {
   const node = () => ({
     ...lobbyElement(),
@@ -514,7 +594,7 @@ test('Select enables Continue after feedback and reorders every lane before reve
   const finished = { ...state, phase: 'finished',
     players: [
       { id: 3, name: 'Taylor', score: 3, outcomes: ['timeout', 'incorrect', 'correct', 'correct', ...Array(5).fill('incorrect'), 'correct'] },
-      { id: 1, name: 'Racer', score: 2, outcomes: ['incorrect', 'correct', 'correct', 'timeout', ...Array(6).fill('incorrect')] },
+      { id: 1, name: 'Racer', vehicle: 'motorcycle', paint: 'mint', score: 2, outcomes: ['incorrect', 'correct', 'correct', 'timeout', ...Array(6).fill('incorrect')] },
       { id: 2, name: 'Guest', score: 1, outcomes: ['correct', ...Array(9).fill('incorrect')] },
       { id: 4, name: 'Robin', score: 1, outcomes: [...Array(9).fill('incorrect'), 'correct'] },
       { id: 5, name: 'Sam', score: 0, outcomes: Array(10).fill('incorrect') }
@@ -536,6 +616,8 @@ test('Select enables Continue after feedback and reorders every lane before reve
   assert.equal(elements.selectExercise.hidden, true);
   assert.equal(elements.raceBoard.hidden, false);
   assert.deepEqual(order(), [1, 2, 3, 4, 5]);
+  assert.equal(board.children[0].dataset.vehicle, 'motorcycle');
+  assert.equal(board.children[0].dataset.paint, 'mint');
   assert.deepEqual(ranks(), Array(5).fill(''));
   assert.ok(board.children.every((lane) => lane.querySelector('.race-course')['aria-valuenow'] === 0));
   now = 500;
@@ -560,6 +642,8 @@ test('Select enables Continue after feedback and reorders every lane before reve
   assert.equal(tick, undefined);
   assert.deepEqual(order(), [3, 1, 2, 4, 5]);
   assert.deepEqual(ranks(), ['#1', '#2', '#3', '#3', '#5']);
+  assert.equal(board.children[1].dataset.vehicle, 'motorcycle');
+  assert.equal(board.children[1].dataset.paint, 'mint');
   const racerOutcomes = board.children[1].querySelector('.race-outcomes');
   assert.equal(racerOutcomes.hidden, false);
   assert.match(racerOutcomes.children[0].title, /Word 1, adequate, Incorrect/);
@@ -990,12 +1074,12 @@ test('Long-distance uses every point bank and a correct retry can win the race',
   }
 });
 
-// REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01
+// REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01, REQ-VEHICLE-01
 test('Select uses shared words and per-player deadlines, then ranks only by correct answers', { timeout: 25000 }, async (t) => {
   const address = await startServer(t);
   const host = await connectPlayer(t, address);
   const guest = await connectPlayer(t, address);
-  host.send({ type: 'join', name: 'Host' });
+  host.send({ type: 'join', name: 'Host', vehicle: 'motorcycle', paint: 'yellow' });
   const { playerId: hostId } = await host.receive('state');
   guest.send({ type: 'join', name: 'Guest' });
   const { playerId: guestId } = await guest.receive('state');
@@ -1127,9 +1211,12 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   const longFinish = await host.receive('state');
   assert.equal(longFinish.phase, 'finished');
   verifyBank(longFinish, c2, 20);
-  assert.deepEqual(longFinish.players, [{ id: hostId, name: 'Host', score: 20, outcomes: Array(20).fill('correct') }]);
+  const hostVehicle = { vehicle: 'motorcycle', paint: 'yellow' };
+  assert.deepEqual(longFinish.players, [{ id: hostId, name: 'Host', ...hostVehicle, score: 20, outcomes: Array(20).fill('correct') }]);
   host.send({ type: 'race-home', raceId: longFinish.raceId });
-  assert.equal((await host.receive('state')).phase, 'lobby');
+  const lobby = await host.receive('state');
+  assert.equal(lobby.phase, 'lobby');
+  assert.deepEqual(lobby.players, [{ id: hostId, name: 'Host', ...hostVehicle, score: 0 }]);
 });
 
 // REQ-CI-01, REQ-READING-TASK-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
@@ -1239,8 +1326,8 @@ for (const [level, minutes] of [['B2', 7], ['C2', 8]]) {
     const guestFinished = await guest.receive('state');
     assert.equal(finished.phase, 'finished');
     assert.deepEqual(finished.players, [
-      { id: hostId, name: 'Host', score: starting.target },
-      { id: guestId, name: 'Guest', score: starting.target - 2 }
+      { id: hostId, name: 'Host', vehicle: 'car', paint: 'pink', score: starting.target },
+      { id: guestId, name: 'Guest', vehicle: 'car', paint: 'pink', score: starting.target - 2 }
     ]);
     assert.equal(finished.readingReview, undefined);
     assert.deepEqual(guestFinished, { ...finished, playerId: guestId });

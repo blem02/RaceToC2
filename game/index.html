@@ -20,7 +20,6 @@
   .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
   .loading-dots { display: inline-block; }
-  #joinBtn { min-width: 7.5rem; }
   #startRace {
     display: block;
     box-sizing: border-box;
@@ -114,11 +113,74 @@
   </span>
 </header>
 
-<div id="login">
-  <input id="name" placeholder="Your name (optional)" aria-label="Your name (optional)" maxlength="20">
-  <button id="joinBtn" type="button" aria-live="polite">Join</button>
-  <span id="joinStatus" role="status"></span>
-</div>
+<form id="login" aria-label="Join the lobby" autocomplete="off">
+  <fieldset id="joinFields">
+    <div>
+      <label class="join-label" for="name">Your name</label>
+      <div class="join-name-row">
+        <input id="name" name="name" aria-describedby="nameError" autocomplete="nickname" maxlength="20" required>
+        <button id="randomName" type="button" aria-label="Random name">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 18 2 2 11-11-2-2L4 18Zm8-8 2 2M7 3v6M4 6h6m9 7v6m-3-3h6"/>
+          </svg>
+          Random
+        </button>
+      </div>
+      <p id="nameError" class="join-error" role="status"></p>
+      <span id="nameSuggestion" class="visually-hidden" role="status"></span>
+    </div>
+    <fieldset id="vehiclePicker">
+      <legend class="join-label">Choose your vehicle</legend>
+      <div class="vehicle-paint-row">
+        <button id="vehiclePreview" type="button" data-vehicle="car" data-paint="pink"
+          aria-label="Car. Switch vehicle to motorcycle">
+          <span class="race-vehicle" aria-hidden="true"><span class="race-vehicle-body"></span></span>
+          <span class="vehicle-preview-label">
+            <span id="vehicleName">Car</span>
+            <span class="vehicle-switch-label">Switch vehicle</span>
+          </span>
+          <span class="vehicle-switch-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 8h15m-4-4 4 4-4 4m5 4H5m4-4-4 4 4 4"/>
+            </svg>
+          </span>
+        </button>
+        <fieldset id="vehiclePaint">
+          <legend class="join-label">Paint color</legend>
+          <div class="paint-swatches">
+            <label data-paint="pink" title="Blush pink">
+              <input type="radio" name="paint" value="pink" aria-label="Blush pink" checked>
+              <span aria-hidden="true">✓</span>
+            </label>
+            <label data-paint="blue" title="Sky blue">
+              <input type="radio" name="paint" value="blue" aria-label="Sky blue">
+              <span aria-hidden="true">✓</span>
+            </label>
+            <label data-paint="peach" title="Peach">
+              <input type="radio" name="paint" value="peach" aria-label="Peach">
+              <span aria-hidden="true">✓</span>
+            </label>
+            <label data-paint="mint" title="Mint green">
+              <input type="radio" name="paint" value="mint" aria-label="Mint green">
+              <span aria-hidden="true">✓</span>
+            </label>
+            <label data-paint="lilac" title="Lilac">
+              <input type="radio" name="paint" value="lilac" aria-label="Lilac">
+              <span aria-hidden="true">✓</span>
+            </label>
+            <label data-paint="yellow" title="Butter yellow">
+              <input type="radio" name="paint" value="yellow" aria-label="Butter yellow">
+              <span aria-hidden="true">✓</span>
+            </label>
+          </div>
+          <p id="paintName">Blush pink</p>
+        </fieldset>
+      </div>
+    </fieldset>
+    <button id="joinBtn" type="submit" aria-live="polite">Join</button>
+  </fieldset>
+  <p id="joinStatus" class="join-error" role="status"></p>
+</form>
 </div>
 
 <div id="main" class="hidden">
@@ -162,7 +224,7 @@
         </div>
         <div class="race-road">
           <div class="race-course" role="meter" aria-label="Race progress" aria-valuemin="0">
-            <span class="race-car" aria-hidden="true"><span class="race-car-body"></span></span>
+            <span class="race-vehicle" aria-hidden="true"><span class="race-vehicle-body"></span></span>
           </div>
         </div>
         <div class="race-outcomes" hidden></div>
@@ -303,6 +365,61 @@ const selectOutcomes = {
 // REQ-UI-01
 const $ = (id) => document.getElementById(id);
 
+// REQ-SESSION-01
+const ANIMAL_NAMES = [
+  'Lazy Sloth', 'Busy Bee', 'Curious Otter', 'Sneaky Fox', 'Sleepy Koala',
+  'Speedy Hare', 'Cheerful Penguin', 'Grumpy Badger', 'Brave Squirrel', 'Dapper Duck'
+];
+
+// REQ-SESSION-01, REQ-JOIN-01
+function showJoinNameError() {
+  const name = $('name');
+  name.setAttribute('aria-invalid', 'true');
+  $('nameError').textContent = 'Enter a name to join.';
+  $('joinStatus').textContent = '';
+  name.focus();
+}
+
+// REQ-SESSION-01, REQ-JOIN-01
+function clearJoinNameError() {
+  $('name').removeAttribute('aria-invalid');
+  $('nameError').textContent = '';
+}
+
+// REQ-SESSION-01, REQ-JOIN-01
+$('randomName').onclick = () => {
+  const name = $('name');
+  const suggestions = ANIMAL_NAMES.filter((preset) => preset !== name.value.trim());
+  name.value = suggestions[Math.floor(Math.random() * suggestions.length)];
+  $('nameSuggestion').textContent = `Suggested name: ${name.value}`;
+  clearJoinNameError();
+};
+
+// REQ-SESSION-01, REQ-JOIN-01
+$('name').oninput = clearJoinNameError;
+
+// REQ-SESSION-01, REQ-JOIN-01
+$('name').oninvalid = (event) => {
+  event.preventDefault();
+  showJoinNameError();
+};
+
+// REQ-VEHICLE-01
+$('vehiclePreview').onclick = (event) => {
+  const preview = event.currentTarget;
+  const showCar = preview.dataset.vehicle === 'motorcycle';
+  const name = showCar ? 'Car' : 'Motorcycle';
+  preview.dataset.vehicle = showCar ? 'car' : 'motorcycle';
+  $('vehicleName').textContent = name;
+  preview.setAttribute('aria-label', `${name}. Switch vehicle to ${showCar ? 'motorcycle' : 'car'}`);
+};
+
+// REQ-VEHICLE-01
+$('vehiclePaint').onchange = (event) => {
+  $('vehiclePreview').dataset.paint = event.target.value;
+  $('paintName').textContent = event.target.getAttribute('aria-label');
+};
+
 // REQ-JOIN-01, REQ-START-01
 function showLoadingLabel(element, label) {
   if (element.textContent === `${label}...`) return;
@@ -339,20 +456,32 @@ function revealGame(immediately) {
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
-$('joinBtn').onclick = () => {
+// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+$('login').onsubmit = (event) => {
+  event.preventDefault();
+  const fields = $('joinFields');
+  if (fields.disabled) return;
   const button = $('joinBtn');
   const status = $('joinStatus');
-  button.disabled = true;
+  const name = $('name').value.trim();
+  if (!name) {
+    showJoinNameError();
+    return;
+  }
+  clearJoinNameError();
+  const form = new FormData(event.currentTarget);
+  const vehicle = $('vehiclePreview').dataset.vehicle;
+  const paint = form.get('paint');
+  fields.disabled = true;
   showLoadingLabel(button, 'Joining');
   status.textContent = '';
-  const name = $('name').value.trim();
   const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws = connection;
   let joined = false;
+  let nameRejected = false;
   const timeout = setTimeout(() => connection.close(), 10000);
   connection.onopen = () => {
-    connection.send(JSON.stringify({ type: 'join', name }));
+    connection.send(JSON.stringify({ type: 'join', name, vehicle, paint }));
   };
   connection.onclose = () => {
     clearTimeout(timeout);
@@ -378,11 +507,17 @@ $('joinBtn').onclick = () => {
       return;
     }
     button.textContent = 'Join';
-    button.disabled = false;
-    status.textContent = 'Could not join the lobby. Please try again.';
+    fields.disabled = false;
+    if (nameRejected) showJoinNameError();
+    else status.textContent = 'Connection lost. Can’t join the lobby.';
   };
   connection.onmessage = (event) => {
     const message = JSON.parse(event.data);
+    if (!joined && message.type === 'join-error') {
+      nameRejected = true;
+      connection.close();
+      return;
+    }
     if (!joined && ['state', 'passage', 'select-word', 'reading-step'].includes(message.type)) {
       joined = true;
       clearTimeout(timeout);
@@ -673,7 +808,7 @@ function setRacePosition(course, score, target) {
   course.style.setProperty('--car-position', `${position}%`);
 }
 
-// REQ-BOARD-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
+// REQ-BOARD-01, REQ-VEHICLE-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
 function renderRaceBoard({ mode, phase, players, playerId, target }, replaying = false) {
   const board = $('board');
   const isSelect = mode === 'select';
@@ -699,7 +834,8 @@ function renderRaceBoard({ mode, phase, players, playerId, target }, replaying =
     const lane = lanes.get(player.id) ?? $('race-lane-template').content.firstElementChild.cloneNode(true);
     lanes.delete(player.id);
     lane.dataset.playerId = player.id;
-    lane.dataset.paint = (player.id - 1) % 6;
+    lane.dataset.vehicle = player.vehicle ?? 'car';
+    lane.dataset.paint = player.paint ?? 'pink';
     const isMe = player.id === playerId;
     lane.toggleAttribute('data-self', isMe);
     lane.querySelector('.race-rank').textContent = replaying ? '' : `#${rank}`;
