@@ -50,10 +50,10 @@ async function startServer(t, args = ['game/server.js']) {
   }
 }
 
-// REQ-HOST-01, REQ-SESSION-01, REQ-RACE-END-01
+// REQ-HOST-01, REQ-SESSION-01, REQ-RACE-END-01, REQ-DEMO-01
 async function connectPlayer(t, address) {
   const socket = new WebSocket(address.replace(/^http:/, 'ws:'));
-  const messages = on(socket, 'message', { signal: AbortSignal.timeout(30000) });
+  const messages = on(socket, 'message', { signal: AbortSignal.timeout(45000) });
   t.after(async () => {
     socket.terminate();
     await messages.return();
@@ -221,7 +221,7 @@ function lobbyElement(...classNames) {
   return {
     classList: {
       add: (name) => classes.add(name),
-      remove: (name) => classes.delete(name),
+      remove: (...names) => names.forEach((name) => classes.delete(name)),
       contains: (name) => classes.has(name),
       toggle(name, force) {
         if (force) classes.add(name);
@@ -248,58 +248,190 @@ test('the lobby script switches from the guest hint to setup when the guest beco
   assert.equal(elements.banner.textContent, "You're the host. Start when everyone is ready.");
 });
 
-// REQ-CI-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02
-test('the countdown explains the selected race format and clears when the race starts', () => {
-  for (const { lengthLabel, target, format } of [
-    { lengthLabel: 'Sprint', target: 5, format: /one gap/ },
-    { lengthLabel: 'Long-distance', target: 20, format: /fewer gaps/ }
+// REQ-CI-01, REQ-START-01, REQ-DEMO-01
+const introduction = {
+  durationMs: 9000,
+  turnMs: 2000,
+  examples: [
+    { tokens: [{ word: 'She zipped up her' }, { prefix: 'co', len: 2, answer: 'at', after: '.' }], typed: 'at' },
+    { tokens: [{ word: 'He borrowed a' }, { prefix: 'bo', len: 2, answer: 'ok', after: '' },
+      { word: 'from the library.' }], typed: 'ik' }
+  ]
+};
+
+// REQ-CI-01, REQ-DEMO-01
+function demoElement(tag) {
+  return {
+    ...lobbyElement(), tag, children: [], style: {}, dataset: {},
+    setAttribute(name, value) { this[name] = value; },
+    append(...children) { this.children.push(...children); },
+    replaceChildren(...children) { this.children = children; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 20, height: 30 }; },
+    scrollIntoView() {},
+    focus() { this.focused = true; }
+  };
+}
+
+// REQ-CI-01, REQ-DEMO-01
+function demoElements() {
+  const elements = Object.fromEntries([
+    'banner', 'setup', 'raceBriefing', 'raceBriefingTitle', 'exercise', 'passage', 'review',
+    'demoSummary', 'demoCursor', 'submitBtn', 'nextBtn'
+  ].map((id) => [id, demoElement(id)]));
+  for (const id of ['setup', 'raceBriefing', 'exercise']) elements[id].classList.add('hidden');
+  return elements;
+}
+
+// REQ-CI-01, REQ-START-01, REQ-DEMO-01, REQ-SCORE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-ENTRY-01
+test('both race lengths demonstrate two submissions before handing the first live input to the player', () => {
+  for (const { lengthLabel, target } of [
+    { lengthLabel: 'Sprint', target: 5 },
+    { lengthLabel: 'Long-distance', target: 20 }
   ]) {
     let now = 0;
-    let tick;
-    const elements = {
-      banner: lobbyElement(),
-      setup: lobbyElement('hidden'),
-      raceBriefing: lobbyElement('hidden'),
-      raceBriefingTitle: lobbyElement()
-    };
-    const { renderState } = loadGameView(elements, {
+    let tick, keydown;
+    const elements = demoElements();
+    const { handle, useSocket } = loadGameView(elements, {
       performance: { now: () => now },
       setInterval(callback) { tick = callback; },
-      clearInterval() { tick = undefined; }
+      clearInterval() { tick = undefined; },
+      matchMedia: () => ({ matches: true }),
+      document: {
+        createElement: demoElement,
+        addEventListener(type, handler) { if (type === 'keydown') keydown = handler; }
+      }
     });
-
-    const starting = { phase: 'starting', lengthLabel, difficulty: 'B2', target, startsInMs: 5000 };
-    renderState(starting);
+    const sent = [];
+    useSocket({ send: (payload) => sent.push(JSON.parse(payload)) });
+    const starting = { type: 'state', phase: 'starting', mode: 'race', raceId: 7, lengthLabel,
+      difficulty: 'B2', target, startsInMs: 11000, demo: introduction };
+    const seek = (ms) => { now = ms; tick(); };
+    const boxes = () => elements.passage.children.find((child) => child.tag === 'span').children
+      .filter((child) => child.tag === 'input');
+    const typed = () => boxes().map((input) => input.value).join('');
+    handle(starting);
     assert.ok(!elements.raceBriefing.classList.contains('hidden'));
-    assert.equal(elements.raceBriefingTitle.textContent, `Read and Complete · ${lengthLabel} · B2`);
-    assert.match(elements.raceBriefingRules.textContent, format);
-    assert.ok(elements.raceBriefingRules.textContent.includes(`First to ${target} points wins`));
-    assert.equal(elements.raceCountdown.textContent, 'Starts in 5 s');
+    assert.equal(elements.raceBriefingTitle.textContent, 'How to play');
+    assert.equal(elements.raceBriefingRules.textContent, '');
+    assert.equal(elements.banner.textContent, `Read and Complete · ${lengthLabel} · B2 – First to ${target} points wins!`);
+    assert.equal(elements.raceCountdown.textContent, '00:09');
+    assert.equal(elements.exercise.inert, true);
+    assert.equal(elements.yourTurn.hidden, true);
+    assert.ok(elements.demoCursor.classList.contains('visible'));
+    assert.equal(elements.progress.textContent, 'Example 1 of 2');
+    assert.equal(typed(), '');
+    assert.ok(!boxes()[0].focused);
+    seek(1200);
+    assert.equal(typed(), 'a');
+    assert.ok(boxes()[1].classList.contains('demo-focus'));
+    seek(2350);
+    assert.equal(typed(), 'at');
+    assert.ok(elements.submitBtn.classList.contains('demo-pressed'));
+    elements.submitBtn.onclick();
+    seek(2800);
+    assert.ok(boxes().every((input) => input.classList.contains('ok')));
+    assert.equal(elements.review.children[0].textContent, '✓');
+    assert.equal(elements.nextBtn.textContent, 'Next exercise');
+    seek(3900);
+    assert.ok(elements.nextBtn.classList.contains('demo-pressed'));
+    keydown({ key: 'Enter' });
+    elements.nextBtn.onclick();
+    seek(4200);
+    assert.equal(elements.progress.textContent, 'Example 2 of 2');
+    assert.equal(typed(), '');
+    assert.equal(elements.review.children.length, 0);
+    seek(6000);
+    assert.equal(typed(), 'ik');
+    seek(7000);
+    handle({ ...starting, startsInMs: 4000 });
+    assert.equal(elements.raceCountdown.textContent, '00:02');
+    assert.ok(boxes().every((input) => input.classList.contains('bad')));
+    assert.equal(elements.review.children.length, 2);
+    const correction = elements.review.children[1].children.find((child) => child.tag === 'mark');
+    assert.equal(correction.textContent, 'book');
+    seek(8999);
+    assert.equal(elements.raceCountdown.textContent, '00:01');
+    assert.equal(elements.yourTurn.hidden, true);
+    seek(9000);
+    assert.equal(tick, undefined);
+    assert.equal(elements.yourTurn.hidden, false);
+    assert.ok(elements.raceBriefing.classList.contains('hidden'));
+    assert.ok(elements.exercise.classList.contains('hidden'));
+    assert.equal(elements.demoSummary.hidden, true);
+    assert.equal(elements.passage.children.length, 0);
+    assert.equal(elements.review.children.length, 0);
+    assert.ok(!elements.demoCursor.classList.contains('visible'));
+    now = 10500;
+    handle({ ...starting, startsInMs: 500 });
+    assert.equal(elements.yourTurn.hidden, false);
+    assert.ok(elements.exercise.classList.contains('hidden'));
+    elements.submitBtn.onclick();
+    assert.deepEqual(sent, []);
 
-    now = 4000;
-    tick();
-    assert.equal(elements.raceCountdown.textContent, 'Starts in 1 s');
-
-    renderState({ ...starting, phase: 'running' });
+    now = 11000;
+    handle({ type: 'passage', raceId: 7, index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
+    handle({ ...starting, phase: 'running', startsInMs: null, demo: undefined });
     assert.ok(elements.raceBriefing.classList.contains('hidden'));
     assert.equal(tick, undefined);
+    assert.equal(elements.exercise.inert, false);
+    assert.equal(elements.yourTurn.hidden, true);
+    assert.equal(elements.progress.textContent, 'Round 1');
+    assert.equal(elements.review.children.length, 0);
+    assert.equal(boxes()[0].focused, true);
+    assert.equal(typed(), '');
+    boxes()[0].value = 'c';
+    boxes()[1].value = 'e';
+    elements.submitBtn.onclick();
+    assert.deepEqual(sent, [{ type: 'submit', raceId: 7, index: 0, answers: ['ce'] }]);
   }
 });
 
-// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01
+// REQ-CI-01, REQ-START-01, REQ-DEMO-01
+test('late arrivals see the current correction or both static examples with reduced motion', () => {
+  for (const reduced of [true, false]) {
+    const elements = demoElements();
+    const { renderState } = loadGameView(elements, {
+      performance: { now: () => 0 }, setInterval() {}, clearInterval() {},
+      matchMedia: () => ({ matches: !reduced }), document: { createElement: demoElement }
+    });
+    renderState({ phase: 'starting', mode: 'race', raceId: 4, lengthLabel: 'Long-distance',
+      difficulty: 'C2', target: 20, startsInMs: 3200, demo: introduction });
+    assert.equal(elements.demoSummary.classList.contains('visually-hidden'), !reduced);
+    assert.equal(elements.exercise.classList.contains('hidden'), reduced);
+    assert.match(elements.demoSummary.children[0].textContent, /coat/);
+    assert.match(elements.demoSummary.children[1].textContent, /boik.*book/);
+    if (!reduced) {
+      assert.equal(elements.progress.textContent, 'Example 2 of 2');
+      assert.equal(elements.review.children[0].textContent, 'Corrected text');
+    }
+  }
+});
+
+// REQ-CI-01, REQ-START-01, REQ-DEMO-01
+test('joining during Your turn skips the demo and waits for the shared first passage', () => {
+  const elements = demoElements();
+  const { handle } = loadGameView(elements, { clearInterval() {}, document: { createElement: demoElement } });
+  handle({ type: 'state', phase: 'starting', mode: 'race', raceId: 4, lengthLabel: 'Sprint',
+    difficulty: 'C2', target: 5, startsInMs: 1250, demo: introduction });
+  assert.equal(elements.yourTurn.hidden, false);
+  assert.ok(elements.exercise.classList.contains('hidden'));
+  assert.ok(elements.raceBriefing.classList.contains('hidden'));
+  assert.equal(elements.passage.children.length, 0);
+  handle({ type: 'passage', raceId: 4, index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
+  assert.equal(elements.yourTurn.hidden, true);
+  assert.ok(!elements.exercise.classList.contains('hidden'));
+});
+
+// REQ-CI-01, REQ-RACE-END-01, REQ-SETUP-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-DEMO-01
 test('the host can end an active race and gets Home and Repeat after results', () => {
   const elements = {
-    banner: lobbyElement(),
+    ...demoElements(),
     setup: { ...lobbyElement('hidden'), inert: true },
-    exercise: lobbyElement(),
     lengthStep: { ...lobbyElement(), reset() { this.wasReset = true; } },
     raceMode: { ...lobbyElement(), setAttribute(name, value) { this[name] = value; } },
     selectMode: { setAttribute(name, value) { this[name] = value; } },
     readingMode: { setAttribute(name, value) { this[name] = value; } },
     difficultyStep: lobbyElement(),
-    raceBriefing: lobbyElement('hidden'),
-    passage: { replaceChildren() {} },
-    review: { replaceChildren() {} },
     raceBoard: { hasAttribute: () => false, removeAttribute() {} },
     raceBriefingTitle: lobbyElement(),
     repeatRace: lobbyElement(),
@@ -312,7 +444,8 @@ test('the host can end an active race and gets Home and Repeat after results', (
     }
   };
   const { renderState, handle, useSocket } = loadGameView(elements, {
-    clearInterval() {}, setInterval() {}, performance: { now: () => 0 }, WebSocket: { OPEN: 1 }
+    clearInterval() {}, setInterval() {}, performance: { now: () => 0 }, WebSocket: { OPEN: 1 },
+    matchMedia: () => ({ matches: true }), document: { createElement: demoElement }
   });
   const sent = [];
   useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
@@ -349,12 +482,12 @@ test('the host can end an active race and gets Home and Repeat after results', (
   assert.equal(elements.finalRaceError.hidden, false);
   assert.equal(elements.repeatRace.disabled, false);
   elements.repeatRace.onclick();
-  renderState({ ...running, phase: 'starting', raceId: 2, playerId: 1, startsInMs: 5000 });
+  renderState({ ...running, phase: 'starting', mode: 'race', raceId: 2, playerId: 1, startsInMs: 11000, demo: introduction });
   assert.equal(elements.endRace.hidden, false);
   assert.equal(elements.finalRaceActions.hidden, true);
   assert.equal(elements.wordReview.hidden, true);
   assert.equal(elements.finalRaceError.hidden, true);
-  assert.equal(elements.raceCountdown.textContent, 'Starts in 5 s');
+  assert.equal(elements.raceCountdown.textContent, '00:09');
   renderState({ ...finished, playerId: 1, raceId: 2 });
   elements.raceHome.onclick();
   assert.deepEqual(sent.at(-1), { type: 'race-home', raceId: 2 });
@@ -782,7 +915,7 @@ test('only the lobby host can start and the next player takes over when they lea
   }
 });
 
-// REQ-CI-01, REQ-RACE-END-01, REQ-START-01
+// REQ-CI-01, REQ-RACE-END-01, REQ-START-01, REQ-DEMO-01
 test('only the host can end a countdown or race and start again with the same players', { timeout: 15000 }, async (t) => {
   const address = await startServer(t);
   const host = await connectPlayer(t, address);
@@ -804,24 +937,37 @@ test('only the host can end a countdown or race and start again with the same pl
   const sprint = { type: 'start', mode: 'race', length: 'sprint', difficulty: 'B2' };
   host.send({ ...sprint, length: 'long-distance', difficulty: 'C2' });
   const first = await sharedState('starting');
+  assert.ok(first.startsInMs > 10500 && first.startsInMs <= 11000);
+  assert.equal(first.demo.durationMs, 9000);
+  assert.equal(first.demo.turnMs, 2000);
+  assert.deepEqual(first.demo.examples.map(({ tokens, typed }) => {
+    const { prefix, answer } = tokens.find((token) => token.prefix !== undefined);
+    return [prefix + typed, prefix + answer];
+  }), [['coat', 'coat'], ['boik', 'book']]);
   // Separate the two countdown deadlines so a surviving old timer would start Sprint early.
   await delay(200);
   host.send({ ...confirm, raceId: first.raceId });
   const canceled = await sharedState('lobby');
+  assert.equal(canceled.demo, undefined);
   assert.equal(canceled.startsInMs, null);
   assert.equal(canceled.lengthLabel, null);
 
   const restartedAt = performance.now();
   host.send(sprint);
   const second = await sharedState('starting');
+  assert.deepEqual(second.demo, first.demo);
   assert.notEqual(second.raceId, first.raceId);
   assert.equal(second.lengthLabel, 'Sprint');
   assert.equal(second.difficulty, 'B2');
+  guest.send({ type: 'submit', raceId: second.raceId, index: 0, answers: ['at'] });
+  guest.send({ type: 'next', raceId: second.raceId, index: 0 });
   const round = await host.receive('passage');
   assert.deepEqual(await guest.receive('passage'), round);
   assert.equal(round.raceId, second.raceId);
-  assert.ok(performance.now() - restartedAt >= 4950, 'The aborted countdown must stay canceled');
-  await sharedState('running');
+  assert.ok(performance.now() - restartedAt >= 10950, 'The aborted countdown must stay canceled');
+  const live = await sharedState('running');
+  assert.equal(live.demo, undefined);
+  assert.deepEqual(live.players, players);
 
   host.send({ ...confirm, raceId: round.raceId, confirmation: 'End race' });
   host.send({ ...confirm, raceId: first.raceId });
@@ -888,8 +1034,8 @@ test('all one-point banks pair each sentence with a new context and a meaning', 
 });
 
 // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-SCORE-01,
-// REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-BOARD-01, REQ-CI-01, REQ-RACE-END-01
-test('Sprint schedules overlapping retries once, keeps reviews private, and scores duplicate submissions once', { timeout: 30000 }, async (t) => {
+// REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-BOARD-01, REQ-CI-01, REQ-RACE-END-01, REQ-DEMO-01
+test('Sprint schedules overlapping retries once, keeps reviews private, and scores duplicate submissions once', { timeout: 44000 }, async (t) => {
   const address = await startServer(t);
   const racer = await connectPlayer(t, address);
   const opponent = await connectPlayer(t, address);
@@ -904,7 +1050,7 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
   const initialCountdown = await racer.receive('state');
   assert.equal(initialCountdown.phase, 'starting');
   assert.equal(initialCountdown.target, 5);
-  assert.ok(initialCountdown.startsInMs > 4500 && initialCountdown.startsInMs <= 5000);
+  assert.ok(initialCountdown.startsInMs > 10500 && initialCountdown.startsInMs <= 11000);
 
   opponent.send({ type: 'join', name: 'Opponent' });
   const racerCountdown = await racer.receive('state');
@@ -918,9 +1064,10 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
   assert.deepEqual(opponentCountdown.players, racerCountdown.players);
   assert.ok(racerCountdown.startsInMs > 0 && racerCountdown.startsInMs <= initialCountdown.startsInMs);
   assert.equal(opponentCountdown.startsInMs, racerCountdown.startsInMs);
+  assert.deepEqual(opponentCountdown.demo, initialCountdown.demo);
 
   let passage = await racer.receive('passage');
-  assert.ok(performance.now() - startRequestedAt >= 4950, 'The first passage should wait for the countdown');
+  assert.ok(performance.now() - startRequestedAt >= 10950, 'The first passage must wait for the demo and turn cue');
   assert.deepEqual(await opponent.receive('passage'), passage);
   for (const player of [racer, opponent]) {
     const running = await player.receive('state');
@@ -1001,6 +1148,7 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
   assert.equal(repeated.phase, 'starting');
   assert.notEqual(repeated.raceId, initialCountdown.raceId);
   assert.equal(repeated.mode, 'race');
+  assert.deepEqual(repeated.demo, initialCountdown.demo);
   assert.equal(repeated.lengthLabel, 'Sprint');
   assert.equal(repeated.difficulty, 'B2');
   assert.deepEqual(repeated.players, opponentCountdown.players);
@@ -1018,7 +1166,7 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
 });
 
 // REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-RACE-END-01, REQ-WORD-RETRY-01
-test('Long-distance uses every point bank and a correct retry can win the race', { timeout: 25000 }, async (t) => {
+test('Long-distance uses every point bank and a correct retry can win the race', { timeout: 30000 }, async (t) => {
   const player = await connectPlayer(t, await startServer(t));
   player.send({ type: 'join', name: 'Racer' });
   await player.receive('state');
@@ -1074,7 +1222,7 @@ test('Long-distance uses every point bank and a correct retry can win the race',
   }
 });
 
-// REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01, REQ-VEHICLE-01
+// REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01, REQ-START-01, REQ-DEMO-01, REQ-VEHICLE-01
 test('Select uses shared words and per-player deadlines, then ranks only by correct answers', { timeout: 25000 }, async (t) => {
   const address = await startServer(t);
   const host = await connectPlayer(t, address);
@@ -1120,6 +1268,8 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   host.send({ type: 'start', mode: 'select', length: 'sprint', difficulty: 'B2' });
   const starting = await together('starting');
   assert.equal(starting.mode, 'select');
+  assert.ok(starting.startsInMs > 4500 && starting.startsInMs <= 5000);
+  assert.equal(starting.demo, undefined);
   assert.equal(starting.target, 10);
   const first = await host.receive('select-word');
   const firstShown = performance.now();
@@ -1219,7 +1369,7 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   assert.deepEqual(lobby.players, [{ id: hostId, name: 'Host', ...hostVehicle, score: 0 }]);
 });
 
-// REQ-CI-01, REQ-READING-TASK-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
+// REQ-CI-01, REQ-READING-TASK-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01, REQ-START-01, REQ-DEMO-01
 for (const [level, minutes] of [['B2', 7], ['C2', 8]]) {
   test(`Interactive Reading serves all six ${level} questions and shares only final scores`, { timeout: 12_000 }, async (t) => {
     const bank = require(`../tasks/${level.toLowerCase()}/interactive-reading.json`);
@@ -1241,6 +1391,8 @@ for (const [level, minutes] of [['B2', 7], ['C2', 8]]) {
     const starting = await host.receive('state');
     assert.deepEqual(await guest.receive('state'), { ...starting, playerId: guestId });
     assert.equal(starting.phase, 'starting');
+    assert.ok(starting.startsInMs > 4500 && starting.startsInMs <= 5000);
+    assert.equal(starting.demo, undefined);
     assert.equal(starting.lengthLabel, null);
     assert.equal(starting.readingMinutes, minutes);
     assert.equal(starting.target, bank.words.length + 5);

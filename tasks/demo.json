@@ -1,0 +1,14 @@
+[
+  {
+    "sentence": "She zipped up her co|at.",
+    "retry": "He hung his winter co|at by the front door.",
+    "meaning": "a piece of clothing worn over other clothes to keep warm outside",
+    "typed": "at"
+  },
+  {
+    "sentence": "He borrowed a bo|ok from the library.",
+    "retry": "She read the last chapter of her bo|ok before bed.",
+    "meaning": "a set of pages bound together for reading",
+    "typed": "ik"
+  }
+]

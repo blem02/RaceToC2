@@ -31,8 +31,10 @@ const RACE_LENGTHS = new Map([
   ['long-distance', { label: 'Long-distance', target: 20, selectTotal: 20 }]
 ]);
 
-// REQ-START-01
+// REQ-START-01, REQ-DEMO-01
 const START_COUNTDOWN_MS = 5000;
+const DEMO_COUNTDOWN_MS = 9000;
+const YOUR_TURN_MS = 2000;
 // REQ-SELECT-PLAY-01
 const SELECT_WORD_MS = 5000;
 
@@ -97,6 +99,26 @@ function parseTask(raw, points, file) {
   return { text, tokens, gaps };
 }
 
+// REQ-PASSAGE-01, REQ-WORD-RETRY-01, REQ-DEMO-01
+function parseSentence(entry, file) {
+  const task = parseTask(entry?.sentence, 1, file);
+  const retry = parseTask(entry.retry, 1, file);
+  const word = task.gaps[0].prefix + task.gaps[0].answer;
+  const retryWord = retry.gaps[0].prefix + retry.gaps[0].answer;
+  if (word.toLowerCase() !== retryWord.toLowerCase() || task.text.toLowerCase() === retry.text.toLowerCase()
+    || typeof entry.meaning !== 'string' || !entry.meaning.trim()) {
+    throw new Error(`The task for "${word}" in ${file} needs a different sentence with the same word and a meaning`);
+  }
+  return { ...task, retry, word, meaning: entry.meaning.trim() };
+}
+
+// REQ-DEMO-01, REQ-WORD-RETRY-01
+// Only these public examples include the answer before grading. They never enter a player's bank.
+const demoExamples = require('../tasks/demo.json').map((entry) => {
+  const { tokens } = parseSentence(entry, 'demo.json');
+  return { tokens, typed: entry.typed };
+});
+
 // REQ-PASSAGE-01, REQ-SCORE-02, REQ-WORD-RETRY-01
 function loadTaskBanks(length, level) {
   const pointValues = length === 'sprint' ? [1] : [1, 2, 3, 4, 5];
@@ -106,18 +128,7 @@ function loadTaskBanks(length, level) {
     if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
       throw new Error(`Missing ${length} tasks in ${file}`);
     }
-    const bank = rawTasks.map((entry) => {
-      if (points > 1) return parseTask(entry, points, file);
-      const task = parseTask(entry?.sentence, points, file);
-      const retry = parseTask(entry.retry, points, file);
-      const word = task.gaps[0].prefix + task.gaps[0].answer;
-      const retryWord = retry.gaps[0].prefix + retry.gaps[0].answer;
-      if (word.toLowerCase() !== retryWord.toLowerCase() || task.text.toLowerCase() === retry.text.toLowerCase()
-        || typeof entry.meaning !== 'string' || !entry.meaning.trim()) {
-        throw new Error(`The task for "${word}" in ${file} needs a different sentence with the same word and a meaning`);
-      }
-      return { ...task, retry, word, meaning: entry.meaning.trim() };
-    });
+    const bank = rawTasks.map((entry) => points === 1 ? parseSentence(entry, file) : parseTask(entry, points, file));
     return [points, shuffle(bank)];
   }));
 }
@@ -206,7 +217,7 @@ function getHostId() {
   return players.values().next().value?.id ?? null;
 }
 
-// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
+// REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
 function broadcastState() {
   const format = RACE_LENGTHS.get(raceLength);
   const isSelect = raceMode === 'select';
@@ -224,6 +235,9 @@ function broadcastState() {
     players: finalScores ?? (isSelect || isReading
       ? [...players.values()].map(({ id, name }) => ({ id, name })) : scoreboard())
   };
+  if (phase === 'starting' && raceMode === 'race') {
+    state.demo = { durationMs: DEMO_COUNTDOWN_MS, turnMs: YOUR_TURN_MS, examples: demoExamples };
+  }
   if (isReading) state.readingMinutes = readingTask.minutes;
   if (isSelect && phase === 'finished') state.selectWords = selectWords;
   for (const [ws, player] of players) {
@@ -261,7 +275,7 @@ function resetPlayer(player) {
   });
 }
 
-// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01, REQ-READING-TASK-01
+// REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01, REQ-READING-TASK-01
 function startGame(ws, mode, length, level) {
   try {
     if (mode === 'select') {
@@ -283,8 +297,9 @@ function startGame(ws, mode, length, level) {
   finalScores = null;
   for (const player of players.values()) resetPlayer(player);
   phase = 'starting';
-  startDeadline = performance.now() + START_COUNTDOWN_MS;
-  startTimer = setTimeout(beginRace, START_COUNTDOWN_MS);
+  const countdownMs = mode === 'race' ? DEMO_COUNTDOWN_MS + YOUR_TURN_MS : START_COUNTDOWN_MS;
+  startDeadline = performance.now() + countdownMs;
+  startTimer = setTimeout(beginRace, countdownMs);
   broadcastState();
 }
 

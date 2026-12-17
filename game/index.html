@@ -12,7 +12,7 @@
     box-sizing: border-box; font: inherit; width: 1.3em; padding: 0; margin: 0 1px; text-align: center;
     border: 1px solid #888; border-radius: 3px; background: #fafafa;
   }
-  .text input:focus { outline: 2px solid #2458a6; outline-offset: -2px; }
+  .text input:is(:focus, .demo-focus) { outline: 2px solid #2458a6; outline-offset: -2px; }
   .text input:disabled { opacity: 1; color: inherit; }
   .text input.ok, .perfect { border-color: #2a9d3f; background: #e6f7e9; }
   .text input.bad, mark { border-color: #d33; background: #fde8e8; }
@@ -81,7 +81,7 @@
     @keyframes clip-setup {
       from, to { overflow: hidden; }
     }
-    #exercise:not(.hidden), #selectExercise:not([hidden]), #readingExercise:not([hidden]) {
+    #exercise:not(.hidden, [inert]), #selectExercise:not([hidden]), #readingExercise:not([hidden]) {
       animation: first-round-in 320ms ease-out;
     }
     @keyframes first-round-in {
@@ -198,12 +198,8 @@
     </button>
   </div>
   <p id="finalRaceError" role="status" hidden>Could not load exercises. Try again.</p>
+  <div id="yourTurn" role="status" hidden>Your turn!</div>
   <div id="banner" tabindex="-1" role="status"></div>
-  <section id="raceBriefing" class="hidden" aria-labelledby="raceBriefingTitle">
-    <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules"></h2>
-    <p id="raceBriefingRules"></p>
-    <p id="raceCountdown" role="timer"></p>
-  </section>
   <section id="raceBoard" class="race-board" aria-labelledby="race-heading">
     <h2 id="race-heading">Race standings</h2>
     <p id="replayProgress" hidden></p>
@@ -231,6 +227,12 @@
       </li>
     </template>
   </section>
+  <section id="raceBriefing" class="hidden" aria-labelledby="raceBriefingTitle">
+    <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules demoSummary"></h2>
+    <p id="raceBriefingRules"></p>
+    <p id="raceCountdown" role="timer"></p>
+  </section>
+  <div id="demoSummary" hidden></div>
   <div id="setup" class="hidden">
     <div>
       <section id="modeStep" aria-labelledby="modeHeading">
@@ -274,6 +276,9 @@
     <button id="submitBtn">Submit answers</button>
     <div id="review" aria-live="polite"></div>
     <button id="nextBtn" class="hidden"></button>
+    <svg id="demoCursor" viewBox="0 0 42 48" aria-hidden="true">
+      <path d="M3 3 36 25 22 27 30 41 22 45 14 30 4 41Z" />
+    </svg>
   </section>
   <section id="selectExercise" aria-labelledby="selectQuestion" hidden>
     <div class="select-round-meta">
@@ -346,8 +351,8 @@
 let ws;
 // REQ-PASSAGE-02, REQ-REVIEW-01
 let passage, gaps, letters, reviewTimer;
-// REQ-START-01
-let countdownTimer;
+// REQ-START-01, REQ-DEMO-01
+let countdownTimer, demo;
 // REQ-RACE-END-01
 let activeRaceId = null;
 // REQ-SETUP-01
@@ -456,7 +461,7 @@ function revealGame(immediately) {
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
 $('login').onsubmit = (event) => {
   event.preventDefault();
   const fields = $('joinFields');
@@ -521,8 +526,7 @@ $('login').onsubmit = (event) => {
     if (!joined && ['state', 'passage', 'select-word', 'reading-step'].includes(message.type)) {
       joined = true;
       clearTimeout(timeout);
-      revealGame(message.type === 'select-word' || message.type === 'reading-step'
-        || (['select', 'reading'].includes(message.mode) && message.phase === 'starting'));
+      revealGame(message.type === 'select-word' || message.type === 'reading-step' || message.phase === 'starting');
     }
     handle(message);
   };
@@ -660,9 +664,103 @@ function collapseSetup(panel) {
   };
 }
 
-// REQ-START-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
-function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, readingMinutes }) {
-  const deadline = performance.now() + startsInMs;
+// REQ-DEMO-01, REQ-START-01
+function beginDemo({ examples, durationMs }) {
+  const reduced = !matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  demo = { examples, durationMs, reduced };
+  $('exercise').inert = true;
+  $('yourTurn').hidden = true;
+  $('raceBriefing').classList.add('how-to-play');
+
+  // The animated controls are inert. Describe both submissions for screen readers and reduced motion.
+  const summary = $('demoSummary');
+  summary.hidden = false;
+  summary.classList.toggle('visually-hidden', !reduced);
+  summary.textContent = 'Each correct word earns one point.';
+  for (const { tokens, typed } of examples) {
+    const { prefix, answer } = tokens.find((token) => token.prefix !== undefined);
+    const sentence = tokens.map((token) => token.word ?? prefix + typed + token.after).join(' ');
+    const line = document.createElement('p');
+    const correct = typed === answer;
+    line.dataset.outcome = correct ? 'correct' : 'incorrect';
+    line.textContent = correct ? `✓ Correct! ${sentence}` : `✗ Incorrect. ${sentence} The correct word is “${prefix + answer}”.`;
+    summary.append(line);
+  }
+}
+
+// REQ-DEMO-01
+function pointDemoCursor(target, pressed) {
+  const cursor = $('demoCursor');
+  cursor.classList.toggle('visible', !!target);
+  cursor.classList.toggle('pressed', pressed);
+  if (!target) return;
+  const origin = $('exercise').getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  // Aim near the lower edge so the pointer leaves the letters and labels readable.
+  const x = box.left + box.width * 0.8 - origin.left - 4;
+  const y = box.top + box.height * 0.8 - origin.top - 4;
+  cursor.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+// REQ-DEMO-01, REQ-ENTRY-01, REQ-REVIEW-01
+function renderDemo(remainingMs) {
+  // Seek from the shared deadline, including after a late join or a throttled browser tab.
+  const elapsed = demo.durationMs - remainingMs;
+  const secondExampleAt = 4000;
+  const index = elapsed < secondExampleAt ? 0 : 1;
+  const time = elapsed - index * secondExampleAt;
+  const { tokens, typed } = demo.examples[index];
+  const submitted = time >= 2500;
+  const submit = $('submitBtn');
+  const next = $('nextBtn');
+  if (demo.index !== index || (demo.reviewed && !submitted)) {
+    demo.index = index;
+    demo.inputs = drawExercise(tokens, `Example ${index + 1} of 2`, 1);
+    demo.reviewed = false;
+  }
+
+  const boxes = demo.inputs[0];
+  const filled = time < 1100 ? 0 : time < 1600 ? 1 : boxes.length;
+  boxes.forEach((input, i) => {
+    input.value = i < filled ? typed[i] : '';
+    input.classList.toggle('demo-focus', i === filled);
+    input.disabled = submitted;
+  });
+  if (submitted && !demo.reviewed) {
+    const { answer } = tokens.find((token) => token.prefix !== undefined);
+    drawFeedback(tokens, demo.inputs, [{ answer, correct: typed === answer }]);
+    demo.reviewed = true;
+    if (index === 0) {
+      next.textContent = 'Next exercise';
+      next.disabled = false;
+      next.classList.remove('hidden');
+    }
+  }
+
+  const pressingSubmit = time >= 2300 && !submitted;
+  const pressingNext = index === 0 && time >= 3800;
+  submit.classList.toggle('demo-focus', filled === boxes.length && !submitted);
+  submit.classList.toggle('demo-pressed', pressingSubmit);
+  next.classList.toggle('demo-pressed', pressingNext);
+  let target = boxes[filled] ?? submit;
+  if (submitted) target = index === 0 ? next : null;
+  pointDemoCursor(target, pressingSubmit || pressingNext);
+  $('exercise').classList.toggle('demo-exit', remainingMs < 250);
+}
+
+// REQ-START-01, REQ-DEMO-01
+function showYourTurn() {
+  if ($('yourTurn').hidden === false) return;
+  hideRaceBriefing();
+  $('yourTurn').hidden = false;
+}
+
+// REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, readingMinutes, demo: introduction }) {
+  // The server holds the first passage through the entire turn cue, including for late arrivals.
+  const countdownMs = startsInMs - (introduction?.turnMs ?? 0);
+  if (introduction && countdownMs <= 0) return showYourTurn();
+  const deadline = performance.now() + countdownMs;
   const briefing = $('raceBriefing');
   const timer = $('raceCountdown');
   if (briefing.classList.contains('hidden')) {
@@ -675,21 +773,32 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
       title.textContent = `Select · ${lengthLabel} · ${difficulty}`;
       $('raceBriefingRules').textContent = `Decide whether each of the ${target} words is real. You have 5 seconds per word. Read your feedback, then press Continue. The most correct answers win.`;
     } else {
-      title.textContent = `Read and Complete · ${lengthLabel} · ${difficulty}`;
-      const format = lengthLabel === 'Sprint'
-        ? 'Each sentence has one gap.'
-        : 'Passages have fewer gaps as your score rises.';
-      $('raceBriefingRules').textContent = `${format} Fill in the missing letters. Each correct word earns a point. First to ${target} points wins.`;
+      title.textContent = 'How to play';
+      $('banner').textContent = `Read and Complete · ${lengthLabel} · ${difficulty} – First to ${target} points wins!`;
+      $('raceBriefingRules').textContent = '';
+      beginDemo(introduction);
     }
-    $('banner').classList.add('hidden');
+    $('banner').classList.toggle('hidden', isSelect || mode === 'reading');
     briefing.classList.remove('hidden');
-    title.focus();
+    title.focus({ preventScroll: !!demo && !demo.reduced });
   }
 
+  // Recheck the available space when a roster update adds a lane during the demo.
+  let positioned = false;
   const updateCountdown = () => {
-    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
-    const label = seconds ? `Starts in ${seconds} s` : 'Starting race…';
+    const remaining = Math.max(0, deadline - performance.now());
+    if (introduction && remaining === 0) return showYourTurn();
+    const seconds = Math.ceil(remaining / 1000);
+    const label = introduction ? `00:${String(seconds).padStart(2, '0')}`
+      : seconds ? `Starts in ${seconds} s` : 'Starting race…';
     if (timer.textContent !== label) timer.textContent = label;
+    if (demo && !demo.reduced) {
+      renderDemo(remaining);
+      if (!positioned && $('setup').classList.contains('hidden')) {
+        $('exercise').scrollIntoView({ block: 'nearest' });
+        positioned = true;
+      }
+    }
     if (seconds === 0) clearInterval(countdownTimer);
   };
   clearInterval(countdownTimer);
@@ -697,10 +806,24 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
   updateCountdown();
 }
 
-// REQ-START-01
+// REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01
 function hideRaceBriefing() {
   clearInterval(countdownTimer);
+  $('yourTurn').hidden = true;
   $('raceBriefing').classList.add('hidden');
+  if (!demo) return;
+  demo = undefined;
+  $('raceBriefing').classList.remove('how-to-play');
+  $('demoSummary').hidden = true;
+  $('demoSummary').replaceChildren();
+  $('demoCursor').classList.remove('visible', 'pressed');
+  $('submitBtn').classList.remove('demo-focus', 'demo-pressed');
+  $('nextBtn').classList.remove('demo-pressed');
+  $('exercise').classList.add('hidden');
+  $('exercise').classList.remove('demo-exit');
+  $('exercise').inert = false;
+  $('passage').replaceChildren();
+  $('review').replaceChildren();
 }
 
 // REQ-START-01, REQ-RACE-END-01
@@ -1283,22 +1406,19 @@ function renderWordReview(missedWords = []) {
   $('wordReview').hidden = false;
 }
 
-// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SCORE-02
-function renderPassage(message) {
-  clearInterval(reviewTimer);
-  passage = message;
-  gaps = [];
-  letters = [];
+// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-SCORE-02, REQ-DEMO-01
+function drawExercise(tokens, heading, maxPoints) {
+  const wordInputs = [];
   $('passage').replaceChildren();
   $('review').replaceChildren();
-  $('progress').textContent = `Round ${passage.index + 1}`;
-  $('roundPoints').textContent = `Up to ${passage.maxPoints} ${passage.maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
+  $('progress').textContent = heading;
+  $('roundPoints').textContent = `Up to ${maxPoints} ${maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
   $('exercise').classList.remove('hidden');
   $('submitBtn').classList.remove('hidden');
   $('submitBtn').disabled = false;
   $('nextBtn').classList.add('hidden');
 
-  for (const token of passage.tokens) {
+  for (const token of tokens) {
     if (token.word !== undefined) {
       $('passage').append(token.word + ' ');
       continue;
@@ -1308,51 +1428,60 @@ function renderPassage(message) {
     word.className = 'gap';
     word.append(token.prefix);
     const boxes = [];
-    gaps.push(boxes);
+    wordInputs.push(boxes);
     for (let i = 0; i < token.len; i++) {
       const input = document.createElement('input');
       input.maxLength = 1;
       input.autocomplete = 'off';
       input.setAttribute('autocapitalize', 'off');
       input.spellcheck = false;
-      input.setAttribute('aria-label', `Word ${gaps.length}, missing letter ${i + 1} of ${token.len}`);
-      const position = letters.length;
-      // REQ-ENTRY-01
-      input.oninput = () => {
-        input.value = input.value.replace(/[^a-z]/gi, '').toLowerCase();
-        if (input.value) (letters[position + 1] || $('submitBtn')).focus();
-      };
-      input.onfocus = () => input.select();
-      input.onkeydown = (event) => {
-        if (event.key !== 'Backspace') return;
-        event.preventDefault();
-        const target = input.value ? input : letters[position - 1];
-        if (!target) return;
-        target.value = '';
-        if (target !== input) target.focus();
-      };
+      input.setAttribute('aria-label', `Word ${wordInputs.length}, missing letter ${i + 1} of ${token.len}`);
       boxes.push(input);
-      letters.push(input);
       word.append(input);
     }
     word.append(token.after);
     $('passage').append(word, ' ');
   }
+  return wordInputs;
+}
+
+// REQ-PASSAGE-01, REQ-ENTRY-01, REQ-REVIEW-01
+function renderPassage(message) {
+  clearInterval(reviewTimer);
+  passage = message;
+  gaps = drawExercise(message.tokens, `Round ${message.index + 1}`, message.maxPoints);
+  letters = gaps.flat();
+  letters.forEach((input, position) => {
+    input.oninput = () => {
+      input.value = input.value.replace(/[^a-z]/gi, '').toLowerCase();
+      if (input.value) (letters[position + 1] || $('submitBtn')).focus();
+    };
+    input.onfocus = () => input.select();
+    input.onkeydown = (event) => {
+      if (event.key !== 'Backspace') return;
+      event.preventDefault();
+      const target = input.value ? input : letters[position - 1];
+      if (!target) return;
+      target.value = '';
+      if (target !== input) target.focus();
+    };
+  });
   letters[0]?.focus();
 }
 
-// REQ-PASSAGE-02, REQ-RACE-END-01
+// REQ-PASSAGE-02, REQ-RACE-END-01, REQ-DEMO-01
 $('submitBtn').onclick = () => {
+  if (!passage || demo) return;
   $('submitBtn').disabled = true;
   letters.forEach((input) => { input.disabled = true; });
   const answers = gaps.map((boxes) => boxes.map((input) => input.value).join(''));
   ws.send(JSON.stringify({ type: 'submit', raceId: passage.raceId, index: passage.index, answers }));
 };
 
-// REQ-REVIEW-01, REQ-SCORE-02
-function renderResult({ results, reviewMs }) {
+// REQ-REVIEW-01, REQ-SCORE-02, REQ-DEMO-01
+function drawFeedback(tokens, wordInputs, results) {
   results.forEach(({ correct }, i) => {
-    gaps[i].forEach((input) => input.classList.add(correct ? 'ok' : 'bad'));
+    wordInputs[i].forEach((input) => input.classList.add(correct ? 'ok' : 'bad'));
   });
   const review = $('review');
   if (results.every(({ correct }) => correct)) {
@@ -1367,7 +1496,7 @@ function renderResult({ results, reviewMs }) {
     const corrected = document.createElement('p');
     corrected.className = 'text';
     let index = 0;
-    for (const token of passage.tokens) {
+    for (const token of tokens) {
       if (token.word !== undefined) {
         corrected.append(token.word + ' ');
         continue;
@@ -1387,6 +1516,11 @@ function renderResult({ results, reviewMs }) {
   }
 
   $('submitBtn').classList.add('hidden');
+}
+
+// REQ-REVIEW-01, REQ-SCORE-02
+function renderResult({ results, reviewMs }) {
+  drawFeedback(passage.tokens, gaps, results);
   const next = $('nextBtn');
   next.classList.remove('hidden');
   const unlockAt = performance.now() + reviewMs;
@@ -1400,15 +1534,16 @@ function renderResult({ results, reviewMs }) {
   updateCountdown();
 }
 
-// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01
+// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01, REQ-DEMO-01
 $('nextBtn').onclick = () => {
+  if (!passage || demo) return;
   $('nextBtn').disabled = true;
   ws.send(JSON.stringify({ type: 'next', raceId: passage.raceId, index: passage.index }));
 };
 
-// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01
+// REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01, REQ-DEMO-01
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
+  if (demo || event.key !== 'Enter' || event.defaultPrevented || event.isComposing
     || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || $('endRaceDialog').open) return;
   const next = $('nextBtn');
   if (next.closest('.hidden')) return;

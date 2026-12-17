@@ -27,6 +27,7 @@ body {
 #login,
 #setup,
 #raceBriefing,
+#demoSummary:not(.visually-hidden),
 #exercise,
 #wordReview,
 #selectExercise,
@@ -454,7 +455,8 @@ button:where(:not(.choice)) {
 
 button:where(:not(.choice, #startRace, #submitBtn)):hover:enabled { background: var(--pink); }
 
-#submitBtn:active:enabled {
+#submitBtn:active:enabled,
+#exercise button.demo-pressed {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px var(--plum);
 }
@@ -472,7 +474,8 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   outline-offset: 4px;
 }
 
-:is(#joinBtn, #submitBtn):focus-visible {
+:is(#joinBtn, #submitBtn):focus-visible,
+#submitBtn.demo-focus {
   outline: none;
   box-shadow: 5px 5px var(--plum);
 }
@@ -675,6 +678,107 @@ button.race-action:hover:enabled { background: var(--pink); }
 #raceBriefing p { margin: 0.375rem 0 0; }
 #raceCountdown { font-weight: 750; font-variant-numeric: tabular-nums; }
 
+#raceBriefing.how-to-play {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.75rem clamp(0.875rem, 3vw, 1.5rem);
+  border: 2px solid var(--plum);
+  border-radius: 1rem;
+  box-shadow: 4px 4px var(--plum);
+  background: #ffe487;
+}
+
+.how-to-play #raceBriefingTitle {
+  justify-self: start;
+  font-weight: 850;
+  font-size: clamp(1.125rem, 3vw, 1.375rem);
+}
+
+.how-to-play #raceBriefingRules { display: none; }
+.how-to-play #raceCountdown {
+  margin: 0;
+  padding: 0.125rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--plum);
+  color: #fff;
+  font-size: 1rem;
+}
+
+#demoSummary:not(.visually-hidden) p {
+  margin: 0.625rem 0 0;
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+}
+
+#progress { margin: 0; }
+
+#yourTurn:not([hidden]) ~ :is(#banner, #raceBoard, #setup) { display: none; }
+#yourTurn {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max-content;
+  padding: 0.3em 0.75em;
+  border: 3px solid var(--plum);
+  border-radius: 0.4em;
+  background: #b6f1c7;
+  box-shadow: 0.12em 0.12em var(--plum);
+  font-size: clamp(1.75rem, 8vw, 4rem);
+  font-weight: 850;
+  line-height: 1.2;
+}
+
+/* Reserve space for the correction before the first letter is typed. */
+#exercise[inert] {
+  position: relative;
+  overflow: clip;
+  box-sizing: border-box;
+  min-height: 24rem;
+  scroll-margin-bottom: 0.75rem;
+}
+
+@media (max-width: 31rem) {
+  #main:has(.how-to-play) #banner { font-size: 1rem; }
+  #progress { font-size: 1.25rem; }
+}
+#exercise:not([inert]) #demoCursor { display: none; }
+#demoCursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2.25rem;
+  pointer-events: none;
+  opacity: 0;
+  fill: #ffe487;
+  stroke: var(--plum);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(2px 2px 0 var(--plum));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #demoCursor {
+    transition: transform 390ms cubic-bezier(0.3, 0, 0.2, 1), opacity 150ms;
+  }
+  #demoCursor.visible { opacity: 1; animation: pointer-arrival 480ms ease-out; }
+  @keyframes pointer-arrival {
+    from { opacity: 0; translate: 2rem 1rem; }
+    to { opacity: 1; translate: 0; }
+  }
+  #demoCursor path { transform-origin: 3px 3px; transition: transform 100ms; }
+  #demoCursor.pressed path { transform: scale(0.78); }
+  #exercise.demo-exit { opacity: 0; transition: opacity 150ms; }
+  #yourTurn { animation: your-turn 320ms ease-out; }
+  @keyframes your-turn {
+    from { transform: scale(0.85); }
+    65% { transform: scale(1.04); }
+    to { transform: scale(1); }
+  }
+}
+
 .race-board {
   --driver-width: clamp(6.5rem, 27vw, 12.5rem);
   --lane-gap: clamp(0.375rem, 1.5vw, 0.875rem);
@@ -870,7 +974,7 @@ button.race-action:hover:enabled { background: var(--pink); }
 
 @media (prefers-reduced-motion: no-preference) {
   .join-exit #joinBtn,
-  #submitBtn:focus:enabled {
+  #submitBtn:is(:focus, .demo-focus):enabled {
     animation: horizontal-nudge 360ms ease-in-out;
   }
 
