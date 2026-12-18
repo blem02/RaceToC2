@@ -1,0 +1,506 @@
+{
+  "sprint": [
+    {
+      "sentence": "Could I bor|row your pen until the end of class?",
+      "retry": "We had to bor|row chairs from our neighbours for the party.",
+      "meaning": "use something for a while and give it back"
+    },
+    {
+      "sentence": "We have eno|ugh bread to make sandwiches for everyone.",
+      "retry": "There were eno|ugh seats for all the passengers.",
+      "meaning": "as much or as many as needed"
+    },
+    {
+      "sentence": "I bought a train tic|ket at the station.",
+      "retry": "Show your tic|ket at the door before you enter the cinema.",
+      "meaning": "a piece of paper or digital record that lets you enter or travel"
+    },
+    {
+      "sentence": "We need to dec|ide where to eat tonight.",
+      "retry": "They could not dec|ide which film to watch.",
+      "meaning": "choose what to do"
+    },
+    {
+      "sentence": "Let's inv|ite Mia to our picnic on Sunday.",
+      "retry": "Did you inv|ite your cousins to the birthday party?",
+      "meaning": "ask someone to come to an event"
+    },
+    {
+      "sentence": "We should pre|pare the food before the guests arrive.",
+      "retry": "She took an hour to pre|pare everything for the meeting.",
+      "meaning": "make something ready"
+    },
+    {
+      "sentence": "I want to imp|rove my spelling before the exam.",
+      "retry": "Practising every day helped him imp|rove his French.",
+      "meaning": "make something better or become better"
+    },
+    {
+      "sentence": "We hope to arr|ive at the airport by six.",
+      "retry": "Please arr|ive ten minutes before the lesson starts.",
+      "meaning": "reach a place"
+    },
+    {
+      "sentence": "If you fol|low the signs, you will find the station.",
+      "retry": "We can fol|low the river path as far as the bridge.",
+      "meaning": "go along the route shown by something"
+    },
+    {
+      "sentence": "Did you not|ice the wet paint on the bench?",
+      "retry": "I did not not|ice that one window was open.",
+      "meaning": "see or become aware of something"
+    },
+    {
+      "sentence": "You can cho|ose any seat near the window.",
+      "retry": "Please cho|ose a date that works for the whole family.",
+      "meaning": "pick one thing from a group"
+    },
+    {
+      "sentence": "Please ret|urn the books to the library by Friday.",
+      "retry": "I need to ret|urn these shoes because they are too small.",
+      "meaning": "give or take something back"
+    },
+    {
+      "sentence": "My uncle can rep|air the back wheel of your bike.",
+      "retry": "It costs less to rep|air the watch than to buy a new one.",
+      "meaning": "fix something that is broken"
+    },
+    {
+      "sentence": "You can col|lect your parcel from the shop after noon.",
+      "retry": "Dad will col|lect the repaired radio tomorrow.",
+      "meaning": "go to a place and get something"
+    },
+    {
+      "sentence": "They will del|iver the new table on Monday.",
+      "retry": "The bakery can del|iver the cake to our house.",
+      "meaning": "take something to a person or place"
+    },
+    {
+      "sentence": "Can you exp|lain the rules before we start?",
+      "retry": "The guide stopped to exp|lain why the tower leans.",
+      "meaning": "make something easy to understand"
+    },
+    {
+      "sentence": "Try not to for|get your password this time.",
+      "retry": "Don't for|get the address when you leave the house.",
+      "meaning": "fail to remember something"
+    },
+    {
+      "sentence": "We can sh|are this umbrella while we walk home.",
+      "retry": "Would you sh|are your sandwich with me?",
+      "meaning": "let someone else use or have part of something"
+    },
+    {
+      "sentence": "I pro|mise to call when I get home.",
+      "retry": "They pro|mise to pay us back next week.",
+      "meaning": "say you will certainly do something"
+    },
+    {
+      "sentence": "Please be pat|ient while I look for your order.",
+      "retry": "She was pat|ient with the children as they learnt to swim.",
+      "meaning": "able to wait calmly"
+    },
+    {
+      "sentence": "We found a qu|iet corner of the cafe to talk.",
+      "retry": "The street is usually qu|iet in the early morning.",
+      "meaning": "making very little noise"
+    },
+    {
+      "sentence": "The bottle was em|pty, so I filled it with water.",
+      "retry": "We found an em|pty room where we could practise.",
+      "meaning": "with nothing or nobody inside"
+    },
+    {
+      "sentence": "The bus was too cro|wded for us to get on.",
+      "retry": "The market gets cro|wded on Saturday mornings.",
+      "meaning": "full of people"
+    },
+    {
+      "sentence": "These shoes are comfo|rtable enough for a long walk.",
+      "retry": "I chose the most comfo|rtable chair in the waiting room.",
+      "meaning": "pleasant to sit in, wear or use"
+    },
+    {
+      "sentence": "Be car|eful when you carry the hot soup.",
+      "retry": "We were car|eful not to break the old glass bowl.",
+      "meaning": "paying attention to avoid a mistake or harm"
+    },
+    {
+      "sentence": "A map will be use|ful if we lose our phone signal.",
+      "retry": "This list is use|ful when I go shopping.",
+      "meaning": "helpful for doing something"
+    },
+    {
+      "sentence": "That beach is very pop|ular in summer.",
+      "retry": "The most pop|ular dish in the cafe is the apple cake.",
+      "meaning": "liked or used by many people"
+    },
+    {
+      "sentence": "We bought strawberries from a lo|cal farm.",
+      "retry": "Ask a lo|cal shopkeeper where to catch the bus.",
+      "meaning": "from or in the nearby area"
+    },
+    {
+      "sentence": "The bakery sells fr|esh bread every morning.",
+      "retry": "We picked fr|esh tomatoes for the salad.",
+      "meaning": "recently made, picked or prepared"
+    },
+    {
+      "sentence": "We found a ch|eap hotel near the airport.",
+      "retry": "The market sells ch|eap fruit at closing time.",
+      "meaning": "costing little money"
+    },
+    {
+      "sentence": "The coat was too expe|nsive, so I waited for the sale.",
+      "retry": "That restaurant looks expe|nsive from the prices on its menu.",
+      "meaning": "costing a lot of money"
+    },
+    {
+      "sentence": "I'm bu|sy this afternoon, but I can help tomorrow.",
+      "retry": "The nurse was bu|sy helping another patient.",
+      "meaning": "having a lot of things to do"
+    },
+    {
+      "sentence": "Mum was wor|ried when the children did not call.",
+      "retry": "I was wor|ried about missing the last train home.",
+      "meaning": "unhappy because you think something bad might happen"
+    },
+    {
+      "sentence": "We were surp|rised to find snow on the ground in April.",
+      "retry": "I was surp|rised when my brother turned up at the station.",
+      "meaning": "feeling that something was unexpected"
+    },
+    {
+      "sentence": "The team was ple|ased with the result of the match.",
+      "retry": "She looked ple|ased when she opened the gift.",
+      "meaning": "happy about something"
+    },
+    {
+      "sentence": "I was too ti|red to cook after the long journey.",
+      "retry": "The children were ti|red after swimming all afternoon.",
+      "meaning": "needing rest or sleep"
+    },
+    {
+      "sentence": "I en|joy walking home through the park.",
+      "retry": "Do you en|joy cooking with your friends?",
+      "meaning": "get pleasure from something"
+    },
+    {
+      "sentence": "We usually sp|end Sunday mornings at the pool.",
+      "retry": "I want to sp|end more time outdoors this summer.",
+      "meaning": "use a period of time doing something"
+    },
+    {
+      "sentence": "I sa|ve a little money every week for a new bike.",
+      "retry": "We need to sa|ve for the school trip in June.",
+      "meaning": "keep money to use later"
+    },
+    {
+      "sentence": "I bel|ieve her story because I saw the same thing.",
+      "retry": "They did not bel|ieve that the shop would close so early.",
+      "meaning": "think something is true"
+    },
+    {
+      "sentence": "What will hap|pen if it rains during the concert?",
+      "retry": "The same thing could hap|pen again if we ignore the warning.",
+      "meaning": "take place"
+    },
+    {
+      "sentence": "We checked the wea|ther before going out on the boat.",
+      "retry": "The wea|ther stayed dry for the whole weekend.",
+      "meaning": "the conditions outdoors, such as rain or sunshine"
+    },
+    {
+      "sentence": "The train jou|rney from York to London took two hours.",
+      "retry": "We packed lunch for the long jou|rney to the mountains.",
+      "meaning": "the act of travelling from one place to another"
+    },
+    {
+      "sentence": "We have a mee|ting at nine to talk about the school trip.",
+      "retry": "The club held a mee|ting to choose its new captain.",
+      "meaning": "a planned event where people talk about something"
+    },
+    {
+      "sentence": "I made a mis|take and wrote the wrong date on the form.",
+      "retry": "The waiter apologised for the mis|take in our bill.",
+      "meaning": "something done incorrectly"
+    },
+    {
+      "sentence": "I left a mes|sage on your phone about the change of plan.",
+      "retry": "The teacher sent a mes|sage to all the parents.",
+      "meaning": "information sent to someone"
+    },
+    {
+      "sentence": "The bus goes over a bri|dge to cross the river.",
+      "retry": "We stood on the bri|dge and watched the boats below.",
+      "meaning": "a structure used to cross over water, a road or a gap"
+    },
+    {
+      "sentence": "The children helped make pancakes in the kit|chen.",
+      "retry": "We keep the cups in a cupboard in the kit|chen.",
+      "meaning": "a room where food is prepared or cooked"
+    },
+    {
+      "sentence": "Could you write your add|ress on the parcel?",
+      "retry": "I need the new add|ress for the dentist's office.",
+      "meaning": "the details of where a person or place is located"
+    },
+    {
+      "sentence": "Our neig|hbour fed the cat while we were away.",
+      "retry": "The new neig|hbour next door helped us carry the sofa.",
+      "meaning": "someone who lives near you"
+    }
+  ],
+  "long-distance": [
+    {
+      "sentence": "We had to bor|row chairs from our neighbours for the party.",
+      "retry": "Could I bor|row your pen until the end of class?",
+      "meaning": "use something for a while and give it back"
+    },
+    {
+      "sentence": "There were eno|ugh seats for all the passengers.",
+      "retry": "We have eno|ugh bread to make sandwiches for everyone.",
+      "meaning": "as much or as many as needed"
+    },
+    {
+      "sentence": "Show your tic|ket at the door before you enter the cinema.",
+      "retry": "I bought a train tic|ket at the station.",
+      "meaning": "a piece of paper or digital record that lets you enter or travel"
+    },
+    {
+      "sentence": "They could not dec|ide which film to watch.",
+      "retry": "We need to dec|ide where to eat tonight.",
+      "meaning": "choose what to do"
+    },
+    {
+      "sentence": "Did you inv|ite your cousins to the birthday party?",
+      "retry": "Let's inv|ite Mia to our picnic on Sunday.",
+      "meaning": "ask someone to come to an event"
+    },
+    {
+      "sentence": "She took an hour to pre|pare everything for the meeting.",
+      "retry": "We should pre|pare the food before the guests arrive.",
+      "meaning": "make something ready"
+    },
+    {
+      "sentence": "Practising every day helped him imp|rove his French.",
+      "retry": "I want to imp|rove my spelling before the exam.",
+      "meaning": "make something better or become better"
+    },
+    {
+      "sentence": "Please arr|ive ten minutes before the lesson starts.",
+      "retry": "We hope to arr|ive at the airport by six.",
+      "meaning": "reach a place"
+    },
+    {
+      "sentence": "We can fol|low the river path as far as the bridge.",
+      "retry": "If you fol|low the signs, you will find the station.",
+      "meaning": "go along the route shown by something"
+    },
+    {
+      "sentence": "I did not not|ice that one window was open.",
+      "retry": "Did you not|ice the wet paint on the bench?",
+      "meaning": "see or become aware of something"
+    },
+    {
+      "sentence": "Please cho|ose a date that works for the whole family.",
+      "retry": "You can cho|ose any seat near the window.",
+      "meaning": "pick one thing from a group"
+    },
+    {
+      "sentence": "I need to ret|urn these shoes because they are too small.",
+      "retry": "Please ret|urn the books to the library by Friday.",
+      "meaning": "give or take something back"
+    },
+    {
+      "sentence": "It costs less to rep|air the watch than to buy a new one.",
+      "retry": "My uncle can rep|air the back wheel of your bike.",
+      "meaning": "fix something that is broken"
+    },
+    {
+      "sentence": "Dad will col|lect the repaired radio tomorrow.",
+      "retry": "You can col|lect your parcel from the shop after noon.",
+      "meaning": "go to a place and get something"
+    },
+    {
+      "sentence": "The bakery can del|iver the cake to our house.",
+      "retry": "They will del|iver the new table on Monday.",
+      "meaning": "take something to a person or place"
+    },
+    {
+      "sentence": "The guide stopped to exp|lain why the tower leans.",
+      "retry": "Can you exp|lain the rules before we start?",
+      "meaning": "make something easy to understand"
+    },
+    {
+      "sentence": "Don't for|get the address when you leave the house.",
+      "retry": "Try not to for|get your password this time.",
+      "meaning": "fail to remember something"
+    },
+    {
+      "sentence": "Would you sh|are your sandwich with me?",
+      "retry": "We can sh|are this umbrella while we walk home.",
+      "meaning": "let someone else use or have part of something"
+    },
+    {
+      "sentence": "They pro|mise to pay us back next week.",
+      "retry": "I pro|mise to call when I get home.",
+      "meaning": "say you will certainly do something"
+    },
+    {
+      "sentence": "She was pat|ient with the children as they learnt to swim.",
+      "retry": "Please be pat|ient while I look for your order.",
+      "meaning": "able to wait calmly"
+    },
+    {
+      "sentence": "The street is usually qu|iet in the early morning.",
+      "retry": "We found a qu|iet corner of the cafe to talk.",
+      "meaning": "making very little noise"
+    },
+    {
+      "sentence": "We found an em|pty room where we could practise.",
+      "retry": "The bottle was em|pty, so I filled it with water.",
+      "meaning": "with nothing or nobody inside"
+    },
+    {
+      "sentence": "The market gets cro|wded on Saturday mornings.",
+      "retry": "The bus was too cro|wded for us to get on.",
+      "meaning": "full of people"
+    },
+    {
+      "sentence": "I chose the most comfo|rtable chair in the waiting room.",
+      "retry": "These shoes are comfo|rtable enough for a long walk.",
+      "meaning": "pleasant to sit in, wear or use"
+    },
+    {
+      "sentence": "We were car|eful not to break the old glass bowl.",
+      "retry": "Be car|eful when you carry the hot soup.",
+      "meaning": "paying attention to avoid a mistake or harm"
+    },
+    {
+      "sentence": "This list is use|ful when I go shopping.",
+      "retry": "A map will be use|ful if we lose our phone signal.",
+      "meaning": "helpful for doing something"
+    },
+    {
+      "sentence": "The most pop|ular dish in the cafe is the apple cake.",
+      "retry": "That beach is very pop|ular in summer.",
+      "meaning": "liked or used by many people"
+    },
+    {
+      "sentence": "Ask a lo|cal shopkeeper where to catch the bus.",
+      "retry": "We bought strawberries from a lo|cal farm.",
+      "meaning": "from or in the nearby area"
+    },
+    {
+      "sentence": "We picked fr|esh tomatoes for the salad.",
+      "retry": "The bakery sells fr|esh bread every morning.",
+      "meaning": "recently made, picked or prepared"
+    },
+    {
+      "sentence": "The market sells ch|eap fruit at closing time.",
+      "retry": "We found a ch|eap hotel near the airport.",
+      "meaning": "costing little money"
+    },
+    {
+      "sentence": "That restaurant looks expe|nsive from the prices on its menu.",
+      "retry": "The coat was too expe|nsive, so I waited for the sale.",
+      "meaning": "costing a lot of money"
+    },
+    {
+      "sentence": "The nurse was bu|sy helping another patient.",
+      "retry": "I'm bu|sy this afternoon, but I can help tomorrow.",
+      "meaning": "having a lot of things to do"
+    },
+    {
+      "sentence": "I was wor|ried about missing the last train home.",
+      "retry": "Mum was wor|ried when the children did not call.",
+      "meaning": "unhappy because you think something bad might happen"
+    },
+    {
+      "sentence": "I was surp|rised when my brother turned up at the station.",
+      "retry": "We were surp|rised to find snow on the ground in April.",
+      "meaning": "feeling that something was unexpected"
+    },
+    {
+      "sentence": "She looked ple|ased when she opened the gift.",
+      "retry": "The team was ple|ased with the result of the match.",
+      "meaning": "happy about something"
+    },
+    {
+      "sentence": "The children were ti|red after swimming all afternoon.",
+      "retry": "I was too ti|red to cook after the long journey.",
+      "meaning": "needing rest or sleep"
+    },
+    {
+      "sentence": "Do you en|joy cooking with your friends?",
+      "retry": "I en|joy walking home through the park.",
+      "meaning": "get pleasure from something"
+    },
+    {
+      "sentence": "I want to sp|end more time outdoors this summer.",
+      "retry": "We usually sp|end Sunday mornings at the pool.",
+      "meaning": "use a period of time doing something"
+    },
+    {
+      "sentence": "We need to sa|ve for the school trip in June.",
+      "retry": "I sa|ve a little money every week for a new bike.",
+      "meaning": "keep money to use later"
+    },
+    {
+      "sentence": "They did not bel|ieve that the shop would close so early.",
+      "retry": "I bel|ieve her story because I saw the same thing.",
+      "meaning": "think something is true"
+    },
+    {
+      "sentence": "The same thing could hap|pen again if we ignore the warning.",
+      "retry": "What will hap|pen if it rains during the concert?",
+      "meaning": "take place"
+    },
+    {
+      "sentence": "The wea|ther stayed dry for the whole weekend.",
+      "retry": "We checked the wea|ther before going out on the boat.",
+      "meaning": "the conditions outdoors, such as rain or sunshine"
+    },
+    {
+      "sentence": "We packed lunch for the long jou|rney to the mountains.",
+      "retry": "The train jou|rney from York to London took two hours.",
+      "meaning": "the act of travelling from one place to another"
+    },
+    {
+      "sentence": "The club held a mee|ting to choose its new captain.",
+      "retry": "We have a mee|ting at nine to talk about the school trip.",
+      "meaning": "a planned event where people talk about something"
+    },
+    {
+      "sentence": "The waiter apologised for the mis|take in our bill.",
+      "retry": "I made a mis|take and wrote the wrong date on the form.",
+      "meaning": "something done incorrectly"
+    },
+    {
+      "sentence": "The teacher sent a mes|sage to all the parents.",
+      "retry": "I left a mes|sage on your phone about the change of plan.",
+      "meaning": "information sent to someone"
+    },
+    {
+      "sentence": "We stood on the bri|dge and watched the boats below.",
+      "retry": "The bus goes over a bri|dge to cross the river.",
+      "meaning": "a structure used to cross over water, a road or a gap"
+    },
+    {
+      "sentence": "We keep the cups in a cupboard in the kit|chen.",
+      "retry": "The children helped make pancakes in the kit|chen.",
+      "meaning": "a room where food is prepared or cooked"
+    },
+    {
+      "sentence": "I need the new add|ress for the dentist's office.",
+      "retry": "Could you write your add|ress on the parcel?",
+      "meaning": "the details of where a person or place is located"
+    },
+    {
+      "sentence": "The new neig|hbour next door helped us carry the sofa.",
+      "retry": "Our neig|hbour fed the cat while we were away.",
+      "meaning": "someone who lives near you"
+    }
+  ]
+}

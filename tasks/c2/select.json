@@ -15,7 +15,16 @@
     "obdurate",
     "perfunctory",
     "recalcitrant",
-    "vicissitude"
+    "vicissitude",
+    "adumbrate",
+    "alacrity",
+    "antipathy",
+    "apocryphal",
+    "apposite",
+    "commensurate",
+    "desultory",
+    "diffident",
+    "recondite"
   ],
   "invented": [
     "acervitious",
@@ -33,7 +42,16 @@
     "obdrunate",
     "perscindary",
     "precidantrous",
-    "recortitant"
+    "recortitant",
+    "adumbratience",
+    "conterminence",
+    "detractular",
+    "epistellary",
+    "execravist",
+    "interpolent",
+    "metathescent",
+    "parsimoniale",
+    "tautomerity"
   ],
   "meanings": {
     "abstruse": "difficult to understand",
@@ -51,6 +69,15 @@
     "obdurate": "stubbornly refusing to change an opinion or course of action",
     "perfunctory": "done with little care or interest, simply because it is expected",
     "recalcitrant": "resisting rules or authority",
-    "vicissitude": "an unexpected change in circumstances, often an unwelcome one"
+    "vicissitude": "an unexpected change in circumstances, often an unwelcome one",
+    "adumbrate": "outline or foreshadow something without giving full details",
+    "alacrity": "quick and cheerful willingness",
+    "antipathy": "a strong feeling of dislike",
+    "apocryphal": "widely told but probably untrue",
+    "apposite": "particularly suitable or relevant",
+    "commensurate": "matching something in size, degree or importance",
+    "desultory": "lacking a clear plan, purpose or sustained effort",
+    "diffident": "shy or lacking confidence in oneself",
+    "recondite": "obscure and difficult for most people to understand"
   }
 }

@@ -61,6 +61,7 @@ body {
 }
 
 .select-round-meta p { margin: 0; }
+.select-round-meta #selectTimer { margin-inline-start: auto; }
 #selectQuestion { margin: 0.5rem 0 0; font-size: clamp(1.125rem, 3vw, 1.5rem); }
 
 #selectWord {
@@ -80,9 +81,9 @@ body {
   gap: 0.75rem;
 }
 
-.select-answers button { min-width: 6rem; }
-.select-answers button:enabled { background: #fffdf8; }
-.select-answers button:hover:enabled { background: var(--lavender-hover); }
+:is(.select-answers, .site-room-actions) button { min-width: 6rem; }
+:is(.select-answers, .site-room-actions) button:enabled { background: #fffdf8; }
+:is(.select-answers, .site-room-actions) button:hover:enabled { background: var(--lavender-hover); }
 .select-answers span { margin-right: 0.25em; }
 
 #selectFeedback {
@@ -256,10 +257,16 @@ body {
   border: 0;
 }
 
-#joinFields {
+#joinFields:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+
+#joinFields[hidden] + #joinStatus {
+  margin: 0;
+  text-align: center;
+  color: var(--plum);
 }
 
 #joinBtn { min-height: 3.125rem; }
@@ -335,7 +342,7 @@ body {
 
 .vehicle-paint-row {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 0.875rem 1.125rem;
 }
@@ -345,9 +352,11 @@ body {
   position: relative;
   display: grid;
   place-items: center;
-  gap: 0.25rem;
-  min-height: 4.75rem;
-  padding: 0.625rem 0.5rem 0.5rem;
+  justify-self: center;
+  box-sizing: border-box;
+  width: 6.5rem;
+  min-height: 4rem;
+  padding: 0.5rem;
   border: 1px solid #9473a7;
   border-radius: 0.75rem;
   background: var(--track-fill);
@@ -358,9 +367,6 @@ body {
 
 #vehiclePreview:hover:enabled { border-color: var(--plum); background: #e8d8f4; }
 #vehiclePreview:disabled { opacity: 0.65; }
-
-.vehicle-preview-label { display: grid; gap: 0.2rem; }
-.vehicle-switch-label { color: var(--rose-ink); font-size: 0.75rem; font-weight: 600; }
 
 .vehicle-switch-icon {
   position: absolute;
@@ -427,13 +433,6 @@ body {
 
 @media (max-width: 31rem) {
   .vehicle-paint-row { grid-template-columns: minmax(0, 1fr); }
-  #vehiclePreview {
-    grid-template-columns: auto auto;
-    justify-content: center;
-    column-gap: 0.875rem;
-    min-height: 4.25rem;
-    text-align: left;
-  }
   .paint-swatches { gap: 0; }
   .paint-swatches label { width: 2.5rem; }
 }
@@ -456,7 +455,7 @@ button:where(:not(.choice)) {
 button:where(:not(.choice, #startRace, #submitBtn)):hover:enabled { background: var(--pink); }
 
 #submitBtn:active:enabled,
-#exercise button.demo-pressed {
+:is(#exercise, #selectExercise) button.demo-pressed {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px var(--plum);
 }
@@ -480,7 +479,7 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   box-shadow: 5px 5px var(--plum);
 }
 
-#endRace:not([hidden]), #finalRaceActions:not([hidden]) {
+#endRace:not([hidden]), #finalRaceActions:not([hidden]), .lobby-row:has(#lobbyOptions:not([hidden])) {
   position: sticky;
   top: 0.75rem;
   z-index: 1;
@@ -500,16 +499,30 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   gap: 0.625rem;
 }
 
+#lobbyOptions {
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--plum);
+  border: 2px solid var(--plum);
+  border-radius: 0.5rem;
+}
+
+#lobbyOptions:focus-visible {
+  outline: 3px dashed var(--plum);
+  outline-offset: 4px;
+}
+
 #main:has(#raceBoard[data-replaying]) #finalRaceActions { display: none; }
 
-#finalRaceActions button {
+#finalRaceActions button, #lobbyOptions:not([hidden]) {
   display: grid;
   place-items: center;
   min-width: 2.75rem;
   padding: 0;
 }
 
-#finalRaceActions svg {
+#finalRaceActions svg, #lobbyOptions svg {
   width: 1.65rem;
   height: 1.65rem;
   fill: none;
@@ -519,12 +532,12 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   stroke-linejoin: round;
 }
 
-button.race-action:enabled {
+button.race-action:enabled, #lobbyOptions {
   background: #fffdfa;
   box-shadow: 2px 2px var(--plum);
 }
 
-button.race-action:hover:enabled { background: var(--pink); }
+button.race-action:hover:enabled, #lobbyOptions:hover { background: var(--pink); }
 #finalRaceError { color: var(--rose-ink); text-align: end; }
 
 #endRaceDialog {
@@ -579,6 +592,8 @@ button.race-action:hover:enabled { background: var(--pink); }
 }
 
 #modeStep .choices, #lengthChoices { --segments: 3; }
+#difficultyChoices:not(.reading-levels) { --segments: 4; }
+#difficultyChoices.reading-levels .added-level { display: none; }
 
 #raceLengthFields { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 
@@ -588,6 +603,11 @@ button.race-action:hover:enabled { background: var(--pink); }
 }
 
 .choices:has(> :nth-child(3)[aria-expanded="true"]) { --marker-position: 200%; }
+
+#difficultyChoices:has(input[value="C1"]:checked) { --marker-position: 200%; }
+#difficultyChoices:has(input[value="C2"]:checked) { --marker-position: 300%; }
+#difficultyChoices.reading-levels:has(input[value="B2"]:checked) { --marker-position: 0%; }
+#difficultyChoices.reading-levels:has(input[value="C2"]:checked) { --marker-position: 100%; }
 
 .choices::before {
   content: "";
@@ -714,12 +734,13 @@ button.race-action:hover:enabled { background: var(--pink); }
 
 #progress { margin: 0; }
 
-#yourTurn:not([hidden]) ~ :is(#banner, #raceBoard, #setup) { display: none; }
+/* Keep the tutorial's scroll space when the cue and first round are shorter. */
+#roundArea:has(#yourTurn:not([hidden]), #exercise:not(.hidden)) {
+  min-height: 29rem;
+}
+#yourTurn:not([hidden]) ~ #setup { display: none; }
 #yourTurn {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
+  margin: 1rem auto;
   width: max-content;
   padding: 0.3em 0.75em;
   border: 3px solid var(--plum);
@@ -732,7 +753,7 @@ button.race-action:hover:enabled { background: var(--pink); }
 }
 
 /* Reserve space for the correction before the first letter is typed. */
-#exercise[inert] {
+:is(#exercise, #selectExercise)[inert] {
   position: relative;
   overflow: clip;
   box-sizing: border-box;
@@ -741,8 +762,26 @@ button.race-action:hover:enabled { background: var(--pink); }
 }
 
 @media (max-width: 31rem) {
-  #main:has(.how-to-play) #banner { font-size: 1rem; }
+  #main:has(#raceBoard:not([hidden])) #banner { font-size: 1rem; }
   #progress { font-size: 1.25rem; }
+}
+#selectDemoRules {
+  margin: 0 auto 1rem;
+  max-width: 46rem;
+  white-space: pre-line;
+  text-align: center;
+}
+#selectDemoRules::first-line {
+  color: var(--rose-ink);
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+#selectExercise[inert] { min-height: 26rem; }
+#selectExercise .demo-pressed { background: #ffe487; }
+#selectExercise .demo-choice {
+  border-color: #196c2c;
+  background: #e6f7e9;
+  color: #196c2c;
 }
 #exercise:not([inert]) #demoCursor { display: none; }
 #demoCursor {
@@ -770,7 +809,7 @@ button.race-action:hover:enabled { background: var(--pink); }
   }
   #demoCursor path { transform-origin: 3px 3px; transition: transform 100ms; }
   #demoCursor.pressed path { transform: scale(0.78); }
-  #exercise.demo-exit { opacity: 0; transition: opacity 150ms; }
+  :is(#exercise, #selectExercise).demo-exit { opacity: 0; transition: opacity 150ms; }
   #yourTurn { animation: your-turn 320ms ease-out; }
   @keyframes your-turn {
     from { transform: scale(0.85); }
@@ -786,8 +825,6 @@ button.race-action:hover:enabled { background: var(--pink); }
   margin-bottom: 1rem;
   padding: clamp(0.625rem, 2vw, 1rem);
 }
-
-.race-board h2 { margin: 0; font-size: 1.125rem; }
 
 #replayProgress,
 #replayLegend {
@@ -994,3 +1031,56 @@ button.race-action:hover:enabled { background: var(--pink); }
   .race-course .race-vehicle { transition: left 280ms ease-out; }
   .race-board[data-replaying] .race-vehicle { transition-duration: 190ms; }
 }
+
+.lobby-row { display: none; }
+.lobby-row:has(#lobbyOptions:not([hidden])) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+#lobbyOptions { margin-left: auto; }
+#hostInvite { min-width: 0; }
+#hostInvite > span, #copyInvite { white-space: nowrap; }
+#copyInvite {
+  color: var(--rose-ink);
+  text-underline-offset: 0.18em;
+}
+#copyInvite:hover { color: var(--plum); }
+#copyInvite svg {
+  width: 1em;
+  height: 1em;
+  margin-left: 0.25em;
+  vertical-align: -0.15em;
+}
+#manualInvite:not([hidden]) { display: block; margin-top: 0.5rem; }
+#manualInvite { width: 100%; box-sizing: border-box; }
+#hostCode { font-family: monospace; letter-spacing: 0.06em; }
+
+#siteRoomMenu {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid #e8cadd;
+  border-radius: 1.25rem;
+  background: var(--blush);
+}
+
+#siteSavedGames h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+#siteSavedGames ul {
+  margin: 0 0 1.25rem;
+  padding-inline-start: 1.4rem;
+}
+
+.site-room-actions, .site-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+#siteInviteForm { margin-top: 1rem; }
+#siteInviteCode { max-width: 100%; text-transform: uppercase; }
+.site-game-home { display: block; width: fit-content; margin: 1rem 0; }
+#siteRoomMenu:not(.hidden) + .site-game-home { display: none; }

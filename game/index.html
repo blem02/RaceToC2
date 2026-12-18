@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-session="initial">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +81,7 @@
     @keyframes clip-setup {
       from, to { overflow: hidden; }
     }
-    #exercise:not(.hidden, [inert]), #selectExercise:not([hidden]), #readingExercise:not([hidden]) {
+    #exercise:not(.hidden, [inert]), #selectExercise:not([hidden], [inert]), #readingExercise:not([hidden]) {
       animation: first-round-in 320ms ease-out;
     }
     @keyframes first-round-in {
@@ -135,10 +135,6 @@
         <button id="vehiclePreview" type="button" data-vehicle="car" data-paint="pink"
           aria-label="Car. Switch vehicle to motorcycle">
           <span class="race-vehicle" aria-hidden="true"><span class="race-vehicle-body"></span></span>
-          <span class="vehicle-preview-label">
-            <span id="vehicleName">Car</span>
-            <span class="vehicle-switch-label">Switch vehicle</span>
-          </span>
           <span class="vehicle-switch-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
               <path d="M4 8h15m-4-4 4 4-4 4m5 4H5m4-4-4 4 4 4"/>
@@ -198,10 +194,8 @@
     </button>
   </div>
   <p id="finalRaceError" role="status" hidden>Could not load exercises. Try again.</p>
-  <div id="yourTurn" role="status" hidden>Your turn!</div>
   <div id="banner" tabindex="-1" role="status"></div>
-  <section id="raceBoard" class="race-board" aria-labelledby="race-heading">
-    <h2 id="race-heading">Race standings</h2>
+  <section id="raceBoard" class="race-board" aria-label="Race standings">
     <p id="replayProgress" hidden></p>
     <div class="race-scale" aria-hidden="true">
       <div class="race-endpoints"><span>Start</span><span>Finish</span></div>
@@ -227,11 +221,14 @@
       </li>
     </template>
   </section>
+  <div id="roundArea">
+  <div id="yourTurn" role="status" hidden>Your turn!</div>
   <section id="raceBriefing" class="hidden" aria-labelledby="raceBriefingTitle">
-    <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules demoSummary"></h2>
+    <h2 id="raceBriefingTitle" tabindex="-1" aria-describedby="raceBriefingRules selectDemoRules demoSummary"></h2>
     <p id="raceBriefingRules"></p>
     <p id="raceCountdown" role="timer"></p>
   </section>
+  <p id="selectDemoRules" hidden></p>
   <div id="demoSummary" hidden></div>
   <div id="setup" class="hidden">
     <div>
@@ -259,8 +256,10 @@
         <div id="difficultyStep" class="setup-reveal hidden">
           <div class="setup-reveal-content">
             <h2 id="difficultyHeading" tabindex="-1">Choose a difficulty</h2>
-            <div class="choices" role="radiogroup" aria-labelledby="difficultyHeading">
+            <div id="difficultyChoices" class="choices" role="radiogroup" aria-labelledby="difficultyHeading">
+              <label class="choice added-level"><input type="radio" name="difficulty" value="B1"><span>B1</span></label>
               <label class="choice"><input type="radio" name="difficulty" value="B2" required><span>B2</span></label>
+              <label class="choice added-level"><input type="radio" name="difficulty" value="C1"><span>C1</span></label>
               <label class="choice"><input type="radio" name="difficulty" value="C2"><span>C2</span></label>
             </div>
           </div>
@@ -271,7 +270,6 @@
   </div>
   <section id="exercise" class="hidden">
     <h2 id="progress"></h2>
-    <p id="roundPoints"></p>
     <div id="passage" class="text"></div>
     <button id="submitBtn">Submit answers</button>
     <div id="review" aria-live="polite"></div>
@@ -280,6 +278,7 @@
       <path d="M3 3 36 25 22 27 30 41 22 45 14 30 4 41Z" />
     </svg>
   </section>
+  </div>
   <section id="selectExercise" aria-labelledby="selectQuestion" hidden>
     <div class="select-round-meta">
       <p id="selectProgress"></p>
@@ -355,6 +354,8 @@ let passage, gaps, letters, reviewTimer;
 let countdownTimer, demo;
 // REQ-RACE-END-01
 let activeRaceId = null;
+// REQ-BOARD-01, REQ-DEMO-01
+let liveBoardKey = null;
 // REQ-SETUP-01
 let chosenMode = null;
 // REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
@@ -415,7 +416,6 @@ $('vehiclePreview').onclick = (event) => {
   const showCar = preview.dataset.vehicle === 'motorcycle';
   const name = showCar ? 'Car' : 'Motorcycle';
   preview.dataset.vehicle = showCar ? 'car' : 'motorcycle';
-  $('vehicleName').textContent = name;
   preview.setAttribute('aria-label', `${name}. Switch vehicle to ${showCar ? 'motorcycle' : 'car'}`);
 };
 
@@ -461,42 +461,144 @@ function revealGame(immediately) {
   $('main').classList.remove('hidden');
 }
 
-// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+// REQ-EXPIRY-01, REQ-SESSION-01
+const sessionId = document.documentElement?.dataset.session ?? 'initial';
+
+// REQ-SESSION-01, REQ-SITES-ROOMS-01
+function gameStorage() {
+  return localStorage;
+}
+
+// REQ-EXPIRY-01
+// Old browser profiles predate the session marker. Scope cleanup to this game's data.
+function syncSession() {
+  const storage = gameStorage();
+  if ((storage.getItem('race.session') || 'initial') === sessionId) return;
+  for (let i = storage.length - 1; i >= 0; i--) {
+    const key = storage.key(i);
+    if (key.startsWith('race.player.') || ['race.lastName', 'race.vehicle', 'race.paint'].includes(key)) {
+      storage.removeItem(key);
+    }
+  }
+  storage.setItem('race.session', sessionId);
+  $('name').value = '';
+}
+
+// REQ-SESSION-01, REQ-LOBBY-HOST-01
+// Save the key before joining so dropping the very first reply can't lock out the host.
+function playerKey(name) {
+  const storage = gameStorage();
+  const key = 'race.player.' + name;
+  let token = storage.getItem(key);
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    storage.setItem(key, token);
+  }
+  return token;
+}
+
+// REQ-SESSION-01, REQ-JOIN-01, REQ-VEHICLE-01
 $('login').onsubmit = (event) => {
   event.preventDefault();
-  const fields = $('joinFields');
-  if (fields.disabled) return;
-  const button = $('joinBtn');
-  const status = $('joinStatus');
+  if ($('joinFields').disabled) return;
   const name = $('name').value.trim();
   if (!name) {
     showJoinNameError();
     return;
   }
   clearJoinNameError();
+  let resumeKey;
+  try {
+    resumeKey = playerKey(name);
+  } catch {
+    $('joinStatus').textContent = 'Allow site storage to join and keep your progress.';
+    return;
+  }
   const form = new FormData(event.currentTarget);
   const vehicle = $('vehiclePreview').dataset.vehicle;
   const paint = form.get('paint');
+  connectPlayer({ name, vehicle, paint, resumeKey, role: form.get('role'), code: form.get('code')?.trim().toUpperCase() }, false);
+};
+
+// REQ-SESSION-01, REQ-JOIN-01, REQ-VEHICLE-01
+function resumeLastPlayer() {
+  let name, resumeKey, vehicle, paint;
+  try {
+    syncSession();
+    const storage = gameStorage();
+    name = storage.getItem('race.lastName');
+    if (!name || !name.trim() || name.length > 20) return;
+    $('name').value = name;
+    resumeKey = storage.getItem('race.player.' + name);
+    if (!/^[a-f0-9]{64}$/.test(resumeKey)) return;
+    vehicle = storage.getItem('race.vehicle') || 'car';
+    paint = storage.getItem('race.paint') || 'pink';
+  } catch {
+    return;
+  }
+  connectPlayer({ name, vehicle, paint, resumeKey }, true);
+}
+
+// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-INVITE-01
+function connectPlayer({ name, vehicle, paint, resumeKey, role, code }, resuming) {
+  const fields = $('joinFields');
+  const button = $('joinBtn');
+  const status = $('joinStatus');
   fields.disabled = true;
-  showLoadingLabel(button, 'Joining');
-  status.textContent = '';
+  fields.hidden = resuming;
+  if (!resuming) showLoadingLabel(button, 'Joining');
+  status.textContent = resuming ? 'Rejoining…' : '';
   const connection = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws = connection;
   let joined = false;
-  let nameRejected = false;
+  let rejection;
   const timeout = setTimeout(() => connection.close(), 10000);
   connection.onopen = () => {
-    connection.send(JSON.stringify({ type: 'join', name, vehicle, paint }));
+    const join = { type: 'join', name, vehicle, paint, resumeKey, sessionId };
+    if (resuming) join.automatic = true;
+    else if (role) Object.assign(join, { role, code });
+    connection.send(JSON.stringify(join));
   };
-  connection.onclose = () => {
+  connection.onclose = (event) => {
     clearTimeout(timeout);
+    if (event?.code === 4003) return location.reload();
     if (joined) {
       $('endRace').hidden = true;
+      const lobbyOptions = $('lobbyOptions');
+      if (lobbyOptions) lobbyOptions.hidden = true;
       $('finalRaceActions').hidden = true;
       $('finalRaceError').hidden = true;
       const dialog = $('endRaceDialog');
       if (dialog.open) dialog.close();
+      // A stopped npm process closes its sockets. Let an open tab join the next run directly.
+      if (connection instanceof WebSocket && event?.code !== 4001 && !document.hidden) {
+        resetRaceView();
+        activeRaceId = liveBoardKey = null;
+        $('main').classList.add('hidden');
+        const panels = $('joinPanels');
+        panels.inert = false;
+        panels.classList.remove('hidden', 'join-exit');
+        for (const animation of panels.getAnimations({ subtree: true })) {
+          animation.onfinish = null;
+          animation.cancel();
+        }
+        fields.disabled = fields.hidden = false;
+        button.textContent = 'Join';
+        status.textContent = 'Connection lost. Join again when the server is available.';
+        return;
+      }
       const start = $('startRace');
+      $('setup').classList.add('hidden');
+      $('banner').classList.remove('hidden');
+      $('banner').textContent = event?.code === 4001
+        ? 'You joined in another tab.' : 'Connection lost. Reload to resume.';
+      if (event?.code !== 4001 && (document.hidden || event?.code === 4010)) {
+        if (document.hidden) {
+          document.addEventListener('visibilitychange', () => location.reload(), { once: true });
+        } else {
+          location.reload();
+        }
+      }
       if (activeRaceId !== null || start.disabled) {
         hideRaceBriefing();
         clearInterval(selectTimer);
@@ -506,31 +608,42 @@ $('login').onsubmit = (event) => {
         $('selectContinue').disabled = true;
         $('readingContinue').disabled = true;
         start.textContent = 'Start race';
-        $('banner').classList.remove('hidden');
-        $('banner').textContent = 'Connection lost. Reload to rejoin.';
       }
       return;
     }
     button.textContent = 'Join';
+    fields.hidden = false;
     fields.disabled = false;
-    if (nameRejected) showJoinNameError();
+    if (event?.code === 4002) status.textContent = '';
+    else if (rejection === 'manual') status.textContent = '';
+    else if (rejection === 'name') showJoinNameError();
+    else if (rejection === 'host-taken') status.textContent = 'A game is already hosted. Ask the host for their invite code.';
+    else if (rejection === 'invalid-code') status.textContent = 'That invite code does not match the current game.';
     else status.textContent = 'Connection lost. Can’t join the lobby.';
   };
   connection.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (!joined && message.type === 'join-error') {
-      nameRejected = true;
+      rejection = resuming && message.reason === 'invalid-code' ? 'manual' : message.reason ?? 'name';
       connection.close();
       return;
     }
     if (!joined && ['state', 'passage', 'select-word', 'reading-step'].includes(message.type)) {
       joined = true;
       clearTimeout(timeout);
-      revealGame(message.type === 'select-word' || message.type === 'reading-step' || message.phase === 'starting');
+      try {
+        const storage = gameStorage();
+        storage.setItem('race.lastName', name);
+        storage.setItem('race.vehicle', vehicle);
+        storage.setItem('race.paint', paint);
+      } catch {
+        // A storage change must not interrupt an accepted join.
+      }
+      revealGame(resuming || message.type === 'select-word' || message.type === 'reading-step' || message.phase === 'starting');
     }
     handle(message);
   };
-};
+}
 
 // REQ-RACE-END-01, REQ-LOBBY-HOST-01
 $('endRace').onclick = () => {
@@ -592,6 +705,8 @@ function chooseMode(mode) {
   $('readingMode').setAttribute('aria-expanded', String(isReading));
   $('raceLengthStep').classList.toggle('hidden', isReading);
   $('raceLengthFields').disabled = isReading;
+  $('difficultyChoices').classList.toggle('reading-levels', isReading);
+  for (const input of $('difficultyChoices').querySelectorAll?.('.added-level input') ?? []) input.disabled = isReading;
   const heading = isReading ? 'difficultyHeading' : 'lengthHeading';
   form.setAttribute('aria-labelledby', heading);
   form.classList.remove('hidden');
@@ -664,11 +779,13 @@ function collapseSetup(panel) {
   };
 }
 
-// REQ-DEMO-01, REQ-START-01
-function beginDemo({ examples, durationMs }) {
+// REQ-DEMO-01, REQ-SELECT-DEMO-01, REQ-START-01
+function beginDemo({ examples, durationMs }, isSelect) {
   const reduced = !matchMedia('(prefers-reduced-motion: no-preference)').matches;
-  demo = { examples, durationMs, reduced };
-  $('exercise').inert = true;
+  const panel = $(isSelect ? 'selectExercise' : 'exercise');
+  demo = { examples, durationMs, reduced, panel, isSelect };
+  panel.inert = true;
+  if (isSelect) panel.append($('demoCursor'));
   $('yourTurn').hidden = true;
   $('raceBriefing').classList.add('how-to-play');
 
@@ -676,7 +793,16 @@ function beginDemo({ examples, durationMs }) {
   const summary = $('demoSummary');
   summary.hidden = false;
   summary.classList.toggle('visually-hidden', !reduced);
-  summary.textContent = 'Each correct word earns one point.';
+  summary.replaceChildren();
+  if (isSelect) {
+    for (const { word, real } of examples) {
+      const line = document.createElement('p');
+      line.dataset.outcome = 'correct';
+      line.textContent = real ? `✓ Yes. “${word}” is a real English word.` : `✓ No. “${word}” is an invented word.`;
+      summary.append(line);
+    }
+    return;
+  }
   for (const { tokens, typed } of examples) {
     const { prefix, answer } = tokens.find((token) => token.prefix !== undefined);
     const sentence = tokens.map((token) => token.word ?? prefix + typed + token.after).join(' ');
@@ -694,7 +820,7 @@ function pointDemoCursor(target, pressed) {
   cursor.classList.toggle('visible', !!target);
   cursor.classList.toggle('pressed', pressed);
   if (!target) return;
-  const origin = $('exercise').getBoundingClientRect();
+  const origin = demo.panel.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   // Aim near the lower edge so the pointer leaves the letters and labels readable.
   const x = box.left + box.width * 0.8 - origin.left - 4;
@@ -702,20 +828,49 @@ function pointDemoCursor(target, pressed) {
   cursor.style.transform = `translate(${x}px, ${y}px)`;
 }
 
-// REQ-DEMO-01, REQ-ENTRY-01, REQ-REVIEW-01
+// REQ-SELECT-DEMO-01, REQ-SELECT-PLAY-01
+function renderSelectDemo(index, time) {
+  const { word, real } = demo.examples[index];
+  const choice = $(real ? 'selectYes' : 'selectNo');
+  const next = $('selectContinue');
+  const submitted = time >= 2000;
+  if (demo.index !== index || (demo.reviewed && !submitted)) {
+    demo.index = index;
+    demo.reviewed = false;
+    $('selectYes').classList.remove('demo-choice', 'demo-pressed');
+    $('selectNo').classList.remove('demo-choice', 'demo-pressed');
+    showSelectCard(word);
+  }
+  if (!submitted) {
+    $('selectTimer').textContent = `${5 - Math.floor(time / 1000)} s`;
+  } else if (!demo.reviewed) {
+    choice.classList.add('demo-choice');
+    renderSelectFeedback({ outcome: 'correct', real });
+    demo.reviewed = true;
+  }
+  const pressingChoice = time >= 1800 && !submitted;
+  const pressingNext = time >= (index === 0 ? 3800 : 4700);
+  choice.classList.toggle('demo-pressed', pressingChoice);
+  next.classList.toggle('demo-pressed', pressingNext);
+  pointDemoCursor(submitted ? next : choice, pressingChoice || pressingNext);
+}
+
+// REQ-DEMO-01, REQ-SELECT-DEMO-01, REQ-ENTRY-01, REQ-REVIEW-01
 function renderDemo(remainingMs) {
   // Seek from the shared deadline, including after a late join or a throttled browser tab.
   const elapsed = demo.durationMs - remainingMs;
   const secondExampleAt = 4000;
   const index = elapsed < secondExampleAt ? 0 : 1;
   const time = elapsed - index * secondExampleAt;
+  demo.panel.classList.toggle('demo-exit', remainingMs < 250);
+  if (demo.isSelect) return renderSelectDemo(index, time);
   const { tokens, typed } = demo.examples[index];
   const submitted = time >= 2500;
   const submit = $('submitBtn');
   const next = $('nextBtn');
   if (demo.index !== index || (demo.reviewed && !submitted)) {
     demo.index = index;
-    demo.inputs = drawExercise(tokens, `Example ${index + 1} of 2`, 1);
+    demo.inputs = drawExercise(tokens);
     demo.reviewed = false;
   }
 
@@ -745,7 +900,6 @@ function renderDemo(remainingMs) {
   let target = boxes[filled] ?? submit;
   if (submitted) target = index === 0 ? next : null;
   pointDemoCursor(target, pressingSubmit || pressingNext);
-  $('exercise').classList.toggle('demo-exit', remainingMs < 250);
 }
 
 // REQ-START-01, REQ-DEMO-01
@@ -757,7 +911,7 @@ function showYourTurn() {
 
 // REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
 function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, readingMinutes, demo: introduction }) {
-  // The server holds the first passage through the entire turn cue, including for late arrivals.
+  // The server holds the first exercise through the entire turn cue, including for late arrivals.
   const countdownMs = startsInMs - (introduction?.turnMs ?? 0);
   if (introduction && countdownMs <= 0) return showYourTurn();
   const deadline = performance.now() + countdownMs;
@@ -769,16 +923,16 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
     if (mode === 'reading') {
       title.textContent = `Interactive Reading · ${difficulty}`;
       $('raceBriefingRules').textContent = `Answer six questions on one passage in ${readingMinutes} minutes. Each correct word or answer earns a point. Review your feedback before continuing. The highest score wins.`;
-    } else if (isSelect) {
-      title.textContent = `Select · ${lengthLabel} · ${difficulty}`;
-      $('raceBriefingRules').textContent = `Decide whether each of the ${target} words is real. You have 5 seconds per word. Read your feedback, then press Continue. The most correct answers win.`;
     } else {
       title.textContent = 'How to play';
-      $('banner').textContent = `Read and Complete · ${lengthLabel} · ${difficulty} – First to ${target} points wins!`;
       $('raceBriefingRules').textContent = '';
-      beginDemo(introduction);
+      if (isSelect) {
+        const rules = $('selectDemoRules');
+        rules.hidden = false;
+        rules.textContent = `Select · ${lengthLabel} · ${difficulty} · ${target} words\nYou have 5 seconds per word. Choose Yes or No, then press Continue. The most correct answers win.`;
+      }
+      beginDemo(introduction, isSelect);
     }
-    $('banner').classList.toggle('hidden', isSelect || mode === 'reading');
     briefing.classList.remove('hidden');
     title.focus({ preventScroll: !!demo && !demo.reduced });
   }
@@ -795,7 +949,7 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
     if (demo && !demo.reduced) {
       renderDemo(remaining);
       if (!positioned && $('setup').classList.contains('hidden')) {
-        $('exercise').scrollIntoView({ block: 'nearest' });
+        demo.panel.scrollIntoView({ block: 'nearest' });
         positioned = true;
       }
     }
@@ -812,16 +966,24 @@ function hideRaceBriefing() {
   $('yourTurn').hidden = true;
   $('raceBriefing').classList.add('hidden');
   if (!demo) return;
+  const { panel, isSelect } = demo;
   demo = undefined;
+  panel.inert = false;
+  panel.classList.remove('demo-exit');
   $('raceBriefing').classList.remove('how-to-play');
   $('demoSummary').hidden = true;
   $('demoSummary').replaceChildren();
   $('demoCursor').classList.remove('visible', 'pressed');
+  if (isSelect) {
+    panel.hidden = true;
+    $('selectDemoRules').hidden = true;
+    $('exercise').append($('demoCursor'));
+    for (const id of ['selectYes', 'selectNo', 'selectContinue']) $(id).classList.remove('demo-pressed', 'demo-choice');
+    return;
+  }
   $('submitBtn').classList.remove('demo-focus', 'demo-pressed');
   $('nextBtn').classList.remove('demo-pressed');
   $('exercise').classList.add('hidden');
-  $('exercise').classList.remove('demo-exit');
-  $('exercise').inert = false;
   $('passage').replaceChildren();
   $('review').replaceChildren();
 }
@@ -906,6 +1068,7 @@ function handle(m) {
   }
   if (m.type === 'reading-step') renderReadingStep(m);
   if (m.type === 'reading-result' && readingStep && m.raceId === readingStep.raceId && m.index === readingStep.index) {
+    if (m.response) restoreReadingResponse(m.response);
     renderReadingFeedback(m.results);
   }
   if (m.type === 'reading-waiting' && readingStep && m.raceId === readingStep.raceId) {
@@ -977,13 +1140,20 @@ function renderRaceBoard({ mode, phase, players, playerId, target }, replaying =
   for (const lane of lanes.values()) lane.remove();
 }
 
-// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
+// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01
 function renderState(s) {
   const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
   const repeating = s.phase === 'starting' && activeRaceId !== null && s.raceId !== activeRaceId;
   if (returningToLobby || repeating) resetRaceView();
   activeRaceId = s.raceId ?? null;
+  const lobbyOptions = $('lobbyOptions');
+  if (lobbyOptions) lobbyOptions.hidden = s.phase !== 'lobby';
   const isHost = s.playerId === s.hostId;
+  const invite = $('hostInvite');
+  if (invite) {
+    invite.hidden = !isHost || !s.roomCode || s.phase !== 'lobby';
+    $('hostCode').textContent = isHost ? s.roomCode ?? '' : '';
+  }
   const finished = s.phase === 'finished';
   const canEnd = isHost && (s.phase === 'starting' || s.phase === 'running');
   $('endRace').hidden = !canEnd;
@@ -993,7 +1163,12 @@ function renderState(s) {
   const isSelect = s.mode === 'select';
   const isReading = s.mode === 'reading';
   $('raceBoard').hidden = (isSelect || isReading) && !finished;
-  if (!isSelect && !$('raceBoard').hidden) renderRaceBoard(s);
+  // The tutorial and live rounds share the same lanes. Only redraw when board data changes.
+  const liveRace = s.mode === 'race' && (s.phase === 'starting' || s.phase === 'running');
+  const boardKey = liveRace ? JSON.stringify([s.raceId, s.playerId, s.target, s.players]) : null;
+  if (!isSelect && !$('raceBoard').hidden && (!liveRace || boardKey !== liveBoardKey)) renderRaceBoard(s);
+  liveBoardKey = boardKey;
+
   const banner = $('banner');
   const setup = $('setup');
   if (s.phase === 'lobby') {
@@ -1001,12 +1176,13 @@ function renderState(s) {
     if (isHost) {
       banner.textContent = "You're the host. Start when everyone is ready.";
     } else {
-      const hostName = s.players.find(({ id }) => id === s.hostId)?.name ?? 'the host';
-      banner.textContent = `Waiting for ${hostName} to start the race.`;
+      const hostName = s.players.find(({ id }) => id === s.hostId)?.name;
+      banner.textContent = hostName ? `Waiting for ${hostName} to start the race.` : 'Waiting for the host to reconnect.';
     }
     if (returningToLobby) (isHost ? $('raceMode') : banner).focus();
     return;
   }
+  banner.classList.toggle('hidden', s.phase === 'starting' || liveRace);
   if (s.phase === 'starting') {
     if (!setup.classList.contains('hidden')) showStartingRace();
     showRaceBriefing(s);
@@ -1014,7 +1190,6 @@ function renderState(s) {
   }
   setup.classList.add('hidden');
   hideRaceBriefing();
-  banner.classList.remove('hidden');
   if (finished) {
     if (isSelect) {
       renderSelectFinal(s);
@@ -1033,7 +1208,6 @@ function renderState(s) {
   }
   if (isReading) banner.textContent = `Interactive Reading · ${s.difficulty}`;
   else if (isSelect) banner.textContent = `Select · ${s.lengthLabel} · ${s.difficulty}`;
-  else banner.textContent = `Read and Complete · ${s.lengthLabel} · ${s.difficulty} – First to ${s.target} points wins!`;
 }
 
 // REQ-READING-PLAY-01, REQ-READING-TASK-01, REQ-READING-RESULT-01
@@ -1163,6 +1337,23 @@ $('readingForm').onsubmit = (event) => {
   ws.send(JSON.stringify(message));
 };
 
+// REQ-SESSION-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+function restoreReadingResponse(response) {
+  readingStep.submitted = true;
+  if (!readingStep.options) {
+    $('readingExcerpt').textContent = readingStep.passage.slice(response.start, response.end).trim();
+    return;
+  }
+  $('readingForm').querySelectorAll('select, input').forEach((control, index) => {
+    control.disabled = true;
+    if (readingStep.parts) control.value = response[index];
+    else if (control.value === response[0]) {
+      control.checked = true;
+      control.onchange?.();
+    }
+  });
+}
+
 // REQ-READING-RESULT-01
 function renderReadingFeedback(results) {
   if (readingStep.hasBridgeGap) {
@@ -1213,22 +1404,27 @@ function setSelectAnswersDisabled(disabled) {
   $('selectYes').disabled = $('selectNo').disabled = disabled;
 }
 
+// REQ-SELECT-PLAY-01, REQ-SELECT-DEMO-01
+function showSelectCard(word, progress) {
+  $('selectExercise').hidden = false;
+  $('selectProgress').textContent = progress ?? '';
+  $('selectProgress').hidden = !progress;
+  $('selectWord').textContent = word;
+  $('selectFeedback').hidden = true;
+  $('selectContinue').hidden = true;
+  $('selectWaiting').hidden = true;
+  setSelectAnswersDisabled(false);
+  $('selectTimer').hidden = false;
+}
+
 // REQ-SELECT-PLAY-01, REQ-START-01, REQ-SELECT-RESULT-01
 function renderSelectWord(round) {
   hideRaceBriefing();
   $('setup').classList.add('hidden');
   $('raceBoard').hidden = true;
   selectRound = round;
-  $('selectExercise').hidden = false;
-  $('selectProgress').textContent = `Word ${round.index + 1} of ${round.total}`;
-  $('selectWord').textContent = round.word;
-  $('selectFeedback').hidden = true;
-  $('selectContinue').hidden = true;
-  $('selectWaiting').hidden = true;
-  setSelectAnswersDisabled(false);
-
+  showSelectCard(round.word, `Word ${round.index + 1} of ${round.total}`);
   const timer = $('selectTimer');
-  timer.hidden = false;
   const deadline = performance.now() + round.timeMs;
   const updateTimer = () => {
     const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
@@ -1247,7 +1443,7 @@ function renderSelectWord(round) {
 
 // REQ-SELECT-PLAY-01, REQ-RACE-END-01
 function answerSelect(real) {
-  if (!selectRound || $('selectYes').disabled || ws.readyState !== WebSocket.OPEN) return;
+  if (demo || !selectRound || $('selectYes').disabled || ws.readyState !== WebSocket.OPEN) return;
   const { raceId, index } = selectRound;
   clearInterval(selectTimer);
   setSelectAnswersDisabled(true);
@@ -1260,7 +1456,7 @@ $('selectNo').onclick = () => answerSelect(false);
 
 // REQ-SELECT-PLAY-01
 function renderSelectFeedback({ outcome, real }) {
-  clearInterval(selectTimer);
+  if (!demo) clearInterval(selectTimer);
   setSelectAnswersDisabled(true);
   $('selectTimer').hidden = true;
   const feedback = $('selectFeedback');
@@ -1271,13 +1467,13 @@ function renderSelectFeedback({ outcome, real }) {
   const next = $('selectContinue');
   next.hidden = false;
   next.disabled = false;
-  next.focus();
+  if (!demo) next.focus();
 }
 
 // REQ-SELECT-PLAY-01, REQ-RACE-END-01
 $('selectContinue').onclick = () => {
   const next = $('selectContinue');
-  if (next.hidden || next.disabled || !selectRound || ws.readyState !== WebSocket.OPEN) return;
+  if (demo || next.hidden || next.disabled || !selectRound || ws.readyState !== WebSocket.OPEN) return;
   const { raceId, index } = selectRound;
   next.disabled = true;
   ws.send(JSON.stringify({ type: 'select-next', raceId, index }));
@@ -1407,12 +1603,12 @@ function renderWordReview(missedWords = []) {
 }
 
 // REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-SCORE-02, REQ-DEMO-01
-function drawExercise(tokens, heading, maxPoints) {
+function drawExercise(tokens, heading) {
   const wordInputs = [];
   $('passage').replaceChildren();
   $('review').replaceChildren();
-  $('progress').textContent = heading;
-  $('roundPoints').textContent = `Up to ${maxPoints} ${maxPoints === 1 ? 'point' : 'points'}. Each correct word earns one point.`;
+  $('progress').textContent = heading ?? '';
+  $('progress').hidden = !heading;
   $('exercise').classList.remove('hidden');
   $('submitBtn').classList.remove('hidden');
   $('submitBtn').disabled = false;
@@ -1449,7 +1645,7 @@ function drawExercise(tokens, heading, maxPoints) {
 function renderPassage(message) {
   clearInterval(reviewTimer);
   passage = message;
-  gaps = drawExercise(message.tokens, `Round ${message.index + 1}`, message.maxPoints);
+  gaps = drawExercise(message.tokens, 'Read and complete the sentences');
   letters = gaps.flat();
   letters.forEach((input, position) => {
     input.oninput = () => {
@@ -1471,7 +1667,7 @@ function renderPassage(message) {
 
 // REQ-PASSAGE-02, REQ-RACE-END-01, REQ-DEMO-01
 $('submitBtn').onclick = () => {
-  if (!passage || demo) return;
+  if (!passage || demo || ws.readyState !== WebSocket.OPEN) return;
   $('submitBtn').disabled = true;
   letters.forEach((input) => { input.disabled = true; });
   const answers = gaps.map((boxes) => boxes.map((input) => input.value).join(''));
@@ -1519,7 +1715,14 @@ function drawFeedback(tokens, wordInputs, results) {
 }
 
 // REQ-REVIEW-01, REQ-SCORE-02
-function renderResult({ results, reviewMs }) {
+function renderResult({ results, reviewMs, answers }) {
+  if (answers) {
+    $('submitBtn').disabled = true;
+    gaps.forEach((boxes, index) => boxes.forEach((input, position) => {
+      input.disabled = true;
+      input.value = answers[index][position] ?? '';
+    }));
+  }
   drawFeedback(passage.tokens, gaps, results);
   const next = $('nextBtn');
   next.classList.remove('hidden');
@@ -1536,7 +1739,7 @@ function renderResult({ results, reviewMs }) {
 
 // REQ-REVIEW-01, REQ-PASSAGE-02, REQ-RACE-END-01, REQ-DEMO-01
 $('nextBtn').onclick = () => {
-  if (!passage || demo) return;
+  if (!passage || demo || ws.readyState !== WebSocket.OPEN) return;
   $('nextBtn').disabled = true;
   ws.send(JSON.stringify({ type: 'next', raceId: passage.raceId, index: passage.index }));
 };
@@ -1550,6 +1753,13 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   if (!event.repeat && !next.disabled) next.click();
 });
+
+// REQ-SESSION-01, REQ-JOIN-01
+// A page restored from the mobile back/forward cache may have already sent its leave request.
+globalThis.addEventListener?.('pageshow', (event) => {
+  if (event.persisted && ws) location.reload();
+});
+resumeLastPlayer();
 </script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+<section id="siteRoomMenu" class="hidden" aria-label="Game options">
+  <p id="siteRoomStatus" role="status" hidden></p>
+  <div id="siteSavedGames" hidden>
+    <h2>Rejoin a game</h2>
+    <ul id="siteSavedGameLinks"></ul>
+  </div>
+  <div class="site-room-actions">
+    <button id="siteJoinAnother" type="button" aria-expanded="false" aria-controls="siteInviteForm">Join another game</button>
+    <form method="post" action="/new-game"><button type="submit">Host a new game</button></form>
+  </div>
+  <form id="siteInviteForm" action="/join-game" method="get" hidden>
+    <label class="join-label" for="siteInviteCode">Invite code</label>
+    <div class="site-code-row">
+      <input id="siteInviteCode" name="code" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" autocomplete="off" spellcheck="false" required>
+      <button type="submit">Continue</button>
+    </div>
+  </form>
+</section>

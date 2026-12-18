@@ -1,0 +1,506 @@
+{
+  "sprint": [
+    {
+      "sentence": "The council must allo|cate enough money to renew the swimming pool roof.",
+      "retry": "Please allo|cate one hour for questions after the presentation.",
+      "meaning": "set aside for a particular purpose"
+    },
+    {
+      "sentence": "An independent inspector will ass|ess the damage before repairs begin.",
+      "retry": "The panel will ass|ess each proposal against the published criteria.",
+      "meaning": "judge the quality, size or importance of something"
+    },
+    {
+      "sentence": "The editor asked us to cla|rify which figures were provisional.",
+      "retry": "Could you cla|rify whether the fee includes equipment hire?",
+      "meaning": "make something easier to understand"
+    },
+    {
+      "sentence": "The witness gave a cohe|rent account of what happened during the outage.",
+      "retry": "Her research notes grew into a cohe|rent argument after she rearranged the chapters.",
+      "meaning": "clear, logical and well connected"
+    },
+    {
+      "sentence": "Extra staff should compe|nsate for the loss of the automatic checkout.",
+      "retry": "The improved insulation will compe|nsate for the building's large windows.",
+      "meaning": "make up for a loss or disadvantage"
+    },
+    {
+      "sentence": "The team will com|pile a list of defects reported during the trial.",
+      "retry": "Researchers had to com|pile records from several different archives.",
+      "meaning": "collect and organise information in one place"
+    },
+    {
+      "sentence": "The minister had to con|cede that the estimates were too optimistic.",
+      "retry": "Even the coach would con|cede that the other team played better in the second half.",
+      "meaning": "admit that a point is true after some resistance"
+    },
+    {
+      "sentence": "A shortage of skilled workers could cons|train growth in the region.",
+      "retry": "Strict building rules cons|train how much we can alter the front of the house.",
+      "meaning": "limit what is possible"
+    },
+    {
+      "sentence": "The architect will con|sult the residents before changing the courtyard design.",
+      "retry": "Please con|sult a doctor if the pain continues after a week.",
+      "meaning": "ask someone for information or advice"
+    },
+    {
+      "sentence": "The opening photograph helps con|vey the loneliness of the journey.",
+      "retry": "The brief note did not con|vey how serious the problem had become.",
+      "meaning": "communicate a feeling or idea"
+    },
+    {
+      "sentence": "One person should coord|inate deliveries from the three suppliers.",
+      "retry": "The schools agreed to coord|inate their timetables for the shared course.",
+      "meaning": "organise people or actions so they work together"
+    },
+    {
+      "sentence": "She had to dec|line the invitation because she was working that evening.",
+      "retry": "The company decided to dec|line the funding offer because of its conditions.",
+      "meaning": "politely say no to an offer or invitation"
+    },
+    {
+      "sentence": "The investigator could ded|uce the route from the timestamps on the photos.",
+      "retry": "From the empty shelves we could ded|uce that the shop had closed permanently.",
+      "meaning": "reach a conclusion from information"
+    },
+    {
+      "sentence": "We still have no defi|nite date for reopening the pool.",
+      "retry": "The agency gave me a defi|nite answer after checking the regulations.",
+      "meaning": "certain or clearly fixed"
+    },
+    {
+      "sentence": "Most of the foundation's funds der|ive from a single charitable trust.",
+      "retry": "Many technical terms der|ive from Latin or Greek.",
+      "meaning": "get something from a particular source"
+    },
+    {
+      "sentence": "Applicants must disc|lose any financial interest in the project.",
+      "retry": "The company was ordered to disc|lose how long it kept customer records.",
+      "meaning": "make previously private information known"
+    },
+    {
+      "sentence": "Could you dr|aft a letter for the committee to review?",
+      "retry": "I will dr|aft a proposal before committing to a final plan.",
+      "meaning": "write a first version"
+    },
+    {
+      "sentence": "Could you elab|orate on why the original material was rejected?",
+      "retry": "The chair asked him to elab|orate on his concerns about parking.",
+      "meaning": "give more details about something"
+    },
+    {
+      "sentence": "Several medical associations end|orse the new screening guidelines.",
+      "retry": "The union declined to end|orse a proposal it had not seen in full.",
+      "meaning": "formally express support for something"
+    },
+    {
+      "sentence": "Better signage could enh|ance the visitor experience at the museum.",
+      "retry": "A small amount of lemon can enh|ance the flavour of the sauce.",
+      "meaning": "improve the quality or value of something"
+    },
+    {
+      "sentence": "The hospital will eval|uate the pilot scheme before extending it.",
+      "retry": "We need a clear method to eval|uate the training course.",
+      "meaning": "judge how effective or valuable something is"
+    },
+    {
+      "sentence": "The final costs must not exc|eed the amount approved by the board.",
+      "retry": "The number of applications could exc|eed our expectations.",
+      "meaning": "go beyond a limit or amount"
+    },
+    {
+      "sentence": "Please exc|lude delivery charges when comparing the basic prices.",
+      "retry": "The proposal could exc|lude people who cannot complete the form online.",
+      "meaning": "leave someone or something out"
+    },
+    {
+      "sentence": "A shared calendar should facil|itate coordination between the clinics.",
+      "retry": "The new ramp will facil|itate access to the side entrance.",
+      "meaning": "make a process or activity easier"
+    },
+    {
+      "sentence": "The engineer believes the repairs are feas|ible without closing the bridge.",
+      "retry": "Working remotely is feas|ible if the staff have reliable internet access.",
+      "meaning": "possible and practical to do"
+    },
+    {
+      "sentence": "Electricity prices can fluc|tuate sharply during periods of high demand.",
+      "retry": "Your weight may fluc|tuate slightly from one day to the next.",
+      "meaning": "rise and fall irregularly"
+    },
+    {
+      "sentence": "Regular peer feedback can fos|ter a sense of trust in a team.",
+      "retry": "The evening clubs aim to fos|ter interest in science.",
+      "meaning": "help something grow or develop"
+    },
+    {
+      "sentence": "The researcher tested the hypot|hesis that traffic noise affects sleep.",
+      "retry": "The class wrote a hypot|hesis about why one plant was growing faster.",
+      "meaning": "an idea proposed for testing"
+    },
+    {
+      "sentence": "The agency will impl|ement the new safety procedure in July.",
+      "retry": "It may take several months to impl|ement the recommended changes.",
+      "meaning": "put a plan into effect"
+    },
+    {
+      "sentence": "There was an impl|icit agreement that nobody would pass on the draft.",
+      "retry": "The advertisement made an impl|icit promise of faster service.",
+      "meaning": "understood even without being stated directly"
+    },
+    {
+      "sentence": "A travel allowance gives staff an ince|ntive to commute by train.",
+      "retry": "The town offered local firms an ince|ntive to hire apprentices.",
+      "meaning": "something that encourages a particular action"
+    },
+    {
+      "sentence": "Some disruption was inevi|table once the only road into the village flooded.",
+      "retry": "Without maintenance, a breakdown seemed inevi|table.",
+      "meaning": "certain to happen and impossible to avoid"
+    },
+    {
+      "sentence": "The manufacturer struggled to jus|tify the steep price increase.",
+      "retry": "Can we jus|tify spending another week on such a minor change?",
+      "meaning": "give a good reason for something"
+    },
+    {
+      "sentence": "The owner accepted liab|ility for damage caused by the falling tree.",
+      "retry": "The lawyer warned that the contract could expose the firm to liab|ility.",
+      "meaning": "legal responsibility for something"
+    },
+    {
+      "sentence": "The hospital planted trees to miti|gate the effects of heat around the entrance.",
+      "retry": "The council added drains to miti|gate the risk of flooding.",
+      "meaning": "make something harmful or unpleasant less severe"
+    },
+    {
+      "sentence": "Engineers will mon|itor the crack to see if it widens.",
+      "retry": "The school agreed to mon|itor attendance for a full term.",
+      "meaning": "watch and check something over time"
+    },
+    {
+      "sentence": "The negotiations were chaired by a neu|tral observer.",
+      "retry": "It is hard for a referee to appear neu|tral in a heated match.",
+      "meaning": "supporting neither side in a dispute"
+    },
+    {
+      "sentence": "A poorly drawn chart can obs|cure the main trend in the data.",
+      "retry": "The heavy curtains obs|cure the view of the street.",
+      "meaning": "make something difficult to see or understand"
+    },
+    {
+      "sentence": "If the symptoms per|sist, contact your doctor.",
+      "retry": "The rumours continued to per|sist even after the newspaper printed a correction.",
+      "meaning": "continue despite difficulty or efforts to stop it"
+    },
+    {
+      "sentence": "She gave a plau|sible explanation for the missing keys.",
+      "retry": "The engineer's account of the fault sounded plau|sible.",
+      "meaning": "seeming reasonable or likely to be true"
+    },
+    {
+      "sentence": "The council will prior|itise repairs to roads used by school buses.",
+      "retry": "When funds are limited, the trustees must prior|itise essential repairs.",
+      "meaning": "deal with the most important things first"
+    },
+    {
+      "sentence": "The rising costs may pro|mpt the board to review the project.",
+      "retry": "A series of complaints could pro|mpt an inspection of the care home.",
+      "meaning": "cause someone to do something"
+    },
+    {
+      "sentence": "Only a small propo|rtion of members attended the meeting.",
+      "retry": "A large propo|rtion of the building is used for storage.",
+      "meaning": "a part of a total amount"
+    },
+    {
+      "sentence": "Steel braces will rein|force the roof before the tiles are replaced.",
+      "retry": "Extra stitching can rein|force the handle of a heavy bag.",
+      "meaning": "make a structure stronger"
+    },
+    {
+      "sentence": "The two departments met to res|olve a dispute over costs.",
+      "retry": "We need to res|olve the technical problem before the next broadcast.",
+      "meaning": "find a solution to a problem"
+    },
+    {
+      "sentence": "Customers should ret|ain their receipts until the warranty ends.",
+      "retry": "The town voted to ret|ain the park's original iron gates.",
+      "meaning": "keep something you already have"
+    },
+    {
+      "sentence": "The initial trial was successful, but subse|quent studies found mixed results.",
+      "retry": "The rules changed in the years subse|quent to the merger.",
+      "meaning": "happening later"
+    },
+    {
+      "sentence": "The company cannot sus|tain this rate of growth without more investment.",
+      "retry": "The volunteers could not sus|tain the service through the winter.",
+      "meaning": "keep something going over time"
+    },
+    {
+      "sentence": "We made a tent|ative booking for Friday afternoon.",
+      "retry": "The committee set a tent|ative deadline while waiting for the survey.",
+      "meaning": "not definite or final yet"
+    },
+    {
+      "sentence": "The charity made its spending more trans|parent by publishing itemised accounts.",
+      "retry": "A trans|parent selection process explains how every applicant is assessed.",
+      "meaning": "open and easy to understand"
+    }
+  ],
+  "long-distance": [
+    {
+      "sentence": "Please allo|cate one hour for questions after the presentation.",
+      "retry": "The council must allo|cate enough money to renew the swimming pool roof.",
+      "meaning": "set aside for a particular purpose"
+    },
+    {
+      "sentence": "The panel will ass|ess each proposal against the published criteria.",
+      "retry": "An independent inspector will ass|ess the damage before repairs begin.",
+      "meaning": "judge the quality, size or importance of something"
+    },
+    {
+      "sentence": "Could you cla|rify whether the fee includes equipment hire?",
+      "retry": "The editor asked us to cla|rify which figures were provisional.",
+      "meaning": "make something easier to understand"
+    },
+    {
+      "sentence": "Her research notes grew into a cohe|rent argument after she rearranged the chapters.",
+      "retry": "The witness gave a cohe|rent account of what happened during the outage.",
+      "meaning": "clear, logical and well connected"
+    },
+    {
+      "sentence": "The improved insulation will compe|nsate for the building's large windows.",
+      "retry": "Extra staff should compe|nsate for the loss of the automatic checkout.",
+      "meaning": "make up for a loss or disadvantage"
+    },
+    {
+      "sentence": "Researchers had to com|pile records from several different archives.",
+      "retry": "The team will com|pile a list of defects reported during the trial.",
+      "meaning": "collect and organise information in one place"
+    },
+    {
+      "sentence": "Even the coach would con|cede that the other team played better in the second half.",
+      "retry": "The minister had to con|cede that the estimates were too optimistic.",
+      "meaning": "admit that a point is true after some resistance"
+    },
+    {
+      "sentence": "Strict building rules cons|train how much we can alter the front of the house.",
+      "retry": "A shortage of skilled workers could cons|train growth in the region.",
+      "meaning": "limit what is possible"
+    },
+    {
+      "sentence": "Please con|sult a doctor if the pain continues after a week.",
+      "retry": "The architect will con|sult the residents before changing the courtyard design.",
+      "meaning": "ask someone for information or advice"
+    },
+    {
+      "sentence": "The brief note did not con|vey how serious the problem had become.",
+      "retry": "The opening photograph helps con|vey the loneliness of the journey.",
+      "meaning": "communicate a feeling or idea"
+    },
+    {
+      "sentence": "The schools agreed to coord|inate their timetables for the shared course.",
+      "retry": "One person should coord|inate deliveries from the three suppliers.",
+      "meaning": "organise people or actions so they work together"
+    },
+    {
+      "sentence": "The company decided to dec|line the funding offer because of its conditions.",
+      "retry": "She had to dec|line the invitation because she was working that evening.",
+      "meaning": "politely say no to an offer or invitation"
+    },
+    {
+      "sentence": "From the empty shelves we could ded|uce that the shop had closed permanently.",
+      "retry": "The investigator could ded|uce the route from the timestamps on the photos.",
+      "meaning": "reach a conclusion from information"
+    },
+    {
+      "sentence": "The agency gave me a defi|nite answer after checking the regulations.",
+      "retry": "We still have no defi|nite date for reopening the pool.",
+      "meaning": "certain or clearly fixed"
+    },
+    {
+      "sentence": "Many technical terms der|ive from Latin or Greek.",
+      "retry": "Most of the foundation's funds der|ive from a single charitable trust.",
+      "meaning": "get something from a particular source"
+    },
+    {
+      "sentence": "The company was ordered to disc|lose how long it kept customer records.",
+      "retry": "Applicants must disc|lose any financial interest in the project.",
+      "meaning": "make previously private information known"
+    },
+    {
+      "sentence": "I will dr|aft a proposal before committing to a final plan.",
+      "retry": "Could you dr|aft a letter for the committee to review?",
+      "meaning": "write a first version"
+    },
+    {
+      "sentence": "The chair asked him to elab|orate on his concerns about parking.",
+      "retry": "Could you elab|orate on why the original material was rejected?",
+      "meaning": "give more details about something"
+    },
+    {
+      "sentence": "The union declined to end|orse a proposal it had not seen in full.",
+      "retry": "Several medical associations end|orse the new screening guidelines.",
+      "meaning": "formally express support for something"
+    },
+    {
+      "sentence": "A small amount of lemon can enh|ance the flavour of the sauce.",
+      "retry": "Better signage could enh|ance the visitor experience at the museum.",
+      "meaning": "improve the quality or value of something"
+    },
+    {
+      "sentence": "We need a clear method to eval|uate the training course.",
+      "retry": "The hospital will eval|uate the pilot scheme before extending it.",
+      "meaning": "judge how effective or valuable something is"
+    },
+    {
+      "sentence": "The number of applications could exc|eed our expectations.",
+      "retry": "The final costs must not exc|eed the amount approved by the board.",
+      "meaning": "go beyond a limit or amount"
+    },
+    {
+      "sentence": "The proposal could exc|lude people who cannot complete the form online.",
+      "retry": "Please exc|lude delivery charges when comparing the basic prices.",
+      "meaning": "leave someone or something out"
+    },
+    {
+      "sentence": "The new ramp will facil|itate access to the side entrance.",
+      "retry": "A shared calendar should facil|itate coordination between the clinics.",
+      "meaning": "make a process or activity easier"
+    },
+    {
+      "sentence": "Working remotely is feas|ible if the staff have reliable internet access.",
+      "retry": "The engineer believes the repairs are feas|ible without closing the bridge.",
+      "meaning": "possible and practical to do"
+    },
+    {
+      "sentence": "Your weight may fluc|tuate slightly from one day to the next.",
+      "retry": "Electricity prices can fluc|tuate sharply during periods of high demand.",
+      "meaning": "rise and fall irregularly"
+    },
+    {
+      "sentence": "The evening clubs aim to fos|ter interest in science.",
+      "retry": "Regular peer feedback can fos|ter a sense of trust in a team.",
+      "meaning": "help something grow or develop"
+    },
+    {
+      "sentence": "The class wrote a hypot|hesis about why one plant was growing faster.",
+      "retry": "The researcher tested the hypot|hesis that traffic noise affects sleep.",
+      "meaning": "an idea proposed for testing"
+    },
+    {
+      "sentence": "It may take several months to impl|ement the recommended changes.",
+      "retry": "The agency will impl|ement the new safety procedure in July.",
+      "meaning": "put a plan into effect"
+    },
+    {
+      "sentence": "The advertisement made an impl|icit promise of faster service.",
+      "retry": "There was an impl|icit agreement that nobody would pass on the draft.",
+      "meaning": "understood even without being stated directly"
+    },
+    {
+      "sentence": "The town offered local firms an ince|ntive to hire apprentices.",
+      "retry": "A travel allowance gives staff an ince|ntive to commute by train.",
+      "meaning": "something that encourages a particular action"
+    },
+    {
+      "sentence": "Without maintenance, a breakdown seemed inevi|table.",
+      "retry": "Some disruption was inevi|table once the only road into the village flooded.",
+      "meaning": "certain to happen and impossible to avoid"
+    },
+    {
+      "sentence": "Can we jus|tify spending another week on such a minor change?",
+      "retry": "The manufacturer struggled to jus|tify the steep price increase.",
+      "meaning": "give a good reason for something"
+    },
+    {
+      "sentence": "The lawyer warned that the contract could expose the firm to liab|ility.",
+      "retry": "The owner accepted liab|ility for damage caused by the falling tree.",
+      "meaning": "legal responsibility for something"
+    },
+    {
+      "sentence": "The council added drains to miti|gate the risk of flooding.",
+      "retry": "The hospital planted trees to miti|gate the effects of heat around the entrance.",
+      "meaning": "make something harmful or unpleasant less severe"
+    },
+    {
+      "sentence": "The school agreed to mon|itor attendance for a full term.",
+      "retry": "Engineers will mon|itor the crack to see if it widens.",
+      "meaning": "watch and check something over time"
+    },
+    {
+      "sentence": "It is hard for a referee to appear neu|tral in a heated match.",
+      "retry": "The negotiations were chaired by a neu|tral observer.",
+      "meaning": "supporting neither side in a dispute"
+    },
+    {
+      "sentence": "The heavy curtains obs|cure the view of the street.",
+      "retry": "A poorly drawn chart can obs|cure the main trend in the data.",
+      "meaning": "make something difficult to see or understand"
+    },
+    {
+      "sentence": "The rumours continued to per|sist even after the newspaper printed a correction.",
+      "retry": "If the symptoms per|sist, contact your doctor.",
+      "meaning": "continue despite difficulty or efforts to stop it"
+    },
+    {
+      "sentence": "The engineer's account of the fault sounded plau|sible.",
+      "retry": "She gave a plau|sible explanation for the missing keys.",
+      "meaning": "seeming reasonable or likely to be true"
+    },
+    {
+      "sentence": "When funds are limited, the trustees must prior|itise essential repairs.",
+      "retry": "The council will prior|itise repairs to roads used by school buses.",
+      "meaning": "deal with the most important things first"
+    },
+    {
+      "sentence": "A series of complaints could pro|mpt an inspection of the care home.",
+      "retry": "The rising costs may pro|mpt the board to review the project.",
+      "meaning": "cause someone to do something"
+    },
+    {
+      "sentence": "A large propo|rtion of the building is used for storage.",
+      "retry": "Only a small propo|rtion of members attended the meeting.",
+      "meaning": "a part of a total amount"
+    },
+    {
+      "sentence": "Extra stitching can rein|force the handle of a heavy bag.",
+      "retry": "Steel braces will rein|force the roof before the tiles are replaced.",
+      "meaning": "make a structure stronger"
+    },
+    {
+      "sentence": "We need to res|olve the technical problem before the next broadcast.",
+      "retry": "The two departments met to res|olve a dispute over costs.",
+      "meaning": "find a solution to a problem"
+    },
+    {
+      "sentence": "The town voted to ret|ain the park's original iron gates.",
+      "retry": "Customers should ret|ain their receipts until the warranty ends.",
+      "meaning": "keep something you already have"
+    },
+    {
+      "sentence": "The rules changed in the years subse|quent to the merger.",
+      "retry": "The initial trial was successful, but subse|quent studies found mixed results.",
+      "meaning": "happening later"
+    },
+    {
+      "sentence": "The volunteers could not sus|tain the service through the winter.",
+      "retry": "The company cannot sus|tain this rate of growth without more investment.",
+      "meaning": "keep something going over time"
+    },
+    {
+      "sentence": "The committee set a tent|ative deadline while waiting for the survey.",
+      "retry": "We made a tent|ative booking for Friday afternoon.",
+      "meaning": "not definite or final yet"
+    },
+    {
+      "sentence": "A trans|parent selection process explains how every applicant is assessed.",
+      "retry": "The charity made its spending more trans|parent by publishing itemised accounts.",
+      "meaning": "open and easy to understand"
+    }
+  ]
+}

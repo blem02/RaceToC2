@@ -49,6 +49,206 @@
       "sentence": "The volunteers coll|ected rubbish along the river and filled twelve bags by lunchtime.",
       "retry": "The librarian coll|ected the borrowed books from every classroom at the end of term.",
       "meaning": "gathered things from several people or places"
+    },
+    {
+      "sentence": "The director was relu|ctant to cancel the outdoor concert without checking the forecast.",
+      "retry": "I was relu|ctant to lend him the camera after he dropped it last time.",
+      "meaning": "unwilling or hesitant"
+    },
+    {
+      "sentence": "The station is in a conve|nient location for commuters.",
+      "retry": "Online booking is conve|nient when the office is closed.",
+      "meaning": "easy to use or suitable for your plans"
+    },
+    {
+      "sentence": "The council wants to build more affor|dable homes for young families.",
+      "retry": "We finally found an affor|dable car with enough room for five people.",
+      "meaning": "cheap enough for people to pay for"
+    },
+    {
+      "sentence": "Double-check the numbers to make sure your report is accu|rate.",
+      "retry": "An accu|rate map shows exactly where the footpath ends.",
+      "meaning": "correct and free from mistakes"
+    },
+    {
+      "sentence": "There were no seats avai|lable on the earlier flight.",
+      "retry": "The new textbook will be avai|lable in shops next month.",
+      "meaning": "ready to be used or able to be obtained"
+    },
+    {
+      "sentence": "We need a more effi|cient washing machine for the shared flat.",
+      "retry": "The new lamps are more effi|cient, so they cost less to run.",
+      "meaning": "working well without wasting time or energy"
+    },
+    {
+      "sentence": "These boots are suit|able for walking on wet ground.",
+      "retry": "The school found a suit|able venue for the end-of-year concert.",
+      "meaning": "right for a particular purpose"
+    },
+    {
+      "sentence": "The shop moved to a temp|orary location during building work.",
+      "retry": "The hotel gave us a temp|orary pass while they replaced our room key.",
+      "meaning": "lasting for only a limited period"
+    },
+    {
+      "sentence": "It was gene|rous of the shopkeeper to donate all the leftover bread.",
+      "retry": "Our neighbours were gene|rous with their time when we moved house.",
+      "meaning": "willing to give more than expected"
+    },
+    {
+      "sentence": "The team achieved impre|ssive results despite its small budget.",
+      "retry": "The view from the top of the tower was impre|ssive.",
+      "meaning": "causing admiration"
+    },
+    {
+      "sentence": "An unexp|ected delay meant our train arrived after midnight.",
+      "retry": "We received an unexp|ected visit from relatives who live abroad.",
+      "meaning": "happening without being planned or thought likely"
+    },
+    {
+      "sentence": "The teacher tried to enco|urage the quieter students to speak.",
+      "retry": "We enco|urage children to read for pleasure as well as for school.",
+      "meaning": "give someone confidence or a reason to do something"
+    },
+    {
+      "sentence": "The manager called to apol|ogise for the slow service.",
+      "retry": "You should apol|ogise for forgetting her birthday.",
+      "meaning": "say you are sorry"
+    },
+    {
+      "sentence": "Can you res|erve a hotel room near the conference centre?",
+      "retry": "I'd like to res|erve a table for six at lunchtime.",
+      "meaning": "arrange for something to be kept for later use"
+    },
+    {
+      "sentence": "I did not reco|gnise my colleague with her new haircut.",
+      "retry": "Will you reco|gnise the house from the old photograph?",
+      "meaning": "know someone or something from seeing them before"
+    },
+    {
+      "sentence": "Could you esti|mate the cost of replacing the windows?",
+      "retry": "The guide will esti|mate how long the climb takes in wet conditions.",
+      "meaning": "make a rough calculation or judgement"
+    },
+    {
+      "sentence": "I'll arr|ange a meeting with the new suppliers.",
+      "retry": "Could you arr|ange transport for the visiting team?",
+      "meaning": "organise or plan something"
+    },
+    {
+      "sentence": "Please con|firm your arrival time by email.",
+      "retry": "Could you con|firm that the booking includes breakfast?",
+      "meaning": "say for certain that something is correct or agreed"
+    },
+    {
+      "sentence": "We need to rep|lace the worn tyres before winter.",
+      "retry": "The printer will rep|lace the damaged pages for free.",
+      "meaning": "put something else in the place of something"
+    },
+    {
+      "sentence": "Leave early to av|oid the traffic near the stadium.",
+      "retry": "Wear gloves to av|oid touching the cleaning liquid.",
+      "meaning": "keep away from something or prevent it from happening"
+    },
+    {
+      "sentence": "The library plans to incr|ease its opening hours.",
+      "retry": "The bakery may incr|ease production before the holiday.",
+      "meaning": "make something greater in amount"
+    },
+    {
+      "sentence": "Turning the thermostat down can red|uce energy use.",
+      "retry": "We should red|uce the amount of packaging for each order.",
+      "meaning": "make something less"
+    },
+    {
+      "sentence": "New lighting could imp|rove safety on the cycle path.",
+      "retry": "Adding clearer headings will imp|rove the report.",
+      "meaning": "make something better"
+    },
+    {
+      "sentence": "The caretaker helps main|tain the school grounds.",
+      "retry": "Regular checks are needed to main|tain the lifts in this building.",
+      "meaning": "keep something in good condition"
+    },
+    {
+      "sentence": "Will you man|age to finish the report before lunch?",
+      "retry": "I didn't man|age to reach the station before the last train left.",
+      "meaning": "succeed in doing something difficult"
+    },
+    {
+      "sentence": "Could you sug|gest a cheaper way to send the parcel?",
+      "retry": "I'd sug|gest trying the quieter beach in the next village.",
+      "meaning": "offer an idea for someone to consider"
+    },
+    {
+      "sentence": "The landlord may ins|ist on seeing proof of income.",
+      "retry": "Parents often ins|ist that children wear helmets when cycling.",
+      "meaning": "demand something firmly"
+    },
+    {
+      "sentence": "Don't forget to men|tion the change of address in your letter.",
+      "retry": "Did she men|tion who was collecting the children?",
+      "meaning": "refer to something briefly"
+    },
+    {
+      "sentence": "The children pre|tend to be firefighters during the game.",
+      "retry": "I couldn't pre|tend to enjoy a meal that was far too salty.",
+      "meaning": "act as though something false were true"
+    },
+    {
+      "sentence": "Regular practice helped her ach|ieve the score she needed.",
+      "retry": "We can ach|ieve our target if enough people sign up.",
+      "meaning": "successfully reach a goal"
+    },
+    {
+      "sentence": "Most of our customers pre|fer to receive receipts by email.",
+      "retry": "I pre|fer the window seat because I can see the countryside.",
+      "meaning": "like one option more than another"
+    },
+    {
+      "sentence": "We aim to res|pond to all enquiries within two days.",
+      "retry": "The team didn't res|pond to the first warning on time.",
+      "meaning": "reply or react to something"
+    },
+    {
+      "sentence": "Only experienced hikers should att|empt the climb in winter.",
+      "retry": "She will att|empt the exam again in June.",
+      "meaning": "try to do something"
+    },
+    {
+      "sentence": "It took him several weeks to rec|over from the operation.",
+      "retry": "She stayed at home to rec|over from a bad chest infection.",
+      "meaning": "get better after illness or injury"
+    },
+    {
+      "sentence": "You can req|uest a copy of the receipt at the front desk.",
+      "retry": "Members may req|uest extra time to return a book.",
+      "meaning": "ask for something formally"
+    },
+    {
+      "sentence": "The hostel will pro|vide towels for every guest.",
+      "retry": "The course will pro|vide all the materials you need.",
+      "meaning": "give someone something they need"
+    },
+    {
+      "sentence": "Some jobs req|uire experience with spreadsheets.",
+      "retry": "These plants req|uire plenty of sunlight to grow well.",
+      "meaning": "need or make something necessary"
+    },
+    {
+      "sentence": "A fence should pro|tect children from the traffic on the main road.",
+      "retry": "These curtains pro|tect the furniture from strong sunlight.",
+      "meaning": "keep someone or something safe from harm"
+    },
+    {
+      "sentence": "We should cons|ider taking the train instead of driving.",
+      "retry": "They will cons|ider moving the event indoors if it rains.",
+      "meaning": "think carefully about an option"
+    },
+    {
+      "sentence": "We chose the repair shop on a friend's recomme|ndation.",
+      "retry": "The committee accepted the doctor's recomme|ndation to install handrails.",
+      "meaning": "a suggestion about what someone should do or choose"
     }
   ],
   "long-distance": [
@@ -101,6 +301,206 @@
       "sentence": "The receptionist asked us to wait in the corr|idor while she checked the room number.",
       "retry": "The science labs are at the far end of the corr|idor, past the classrooms.",
       "meaning": "a passage inside a building that connects rooms"
+    },
+    {
+      "sentence": "I was relu|ctant to lend him the camera after he dropped it last time.",
+      "retry": "The director was relu|ctant to cancel the outdoor concert without checking the forecast.",
+      "meaning": "unwilling or hesitant"
+    },
+    {
+      "sentence": "Online booking is conve|nient when the office is closed.",
+      "retry": "The station is in a conve|nient location for commuters.",
+      "meaning": "easy to use or suitable for your plans"
+    },
+    {
+      "sentence": "We finally found an affor|dable car with enough room for five people.",
+      "retry": "The council wants to build more affor|dable homes for young families.",
+      "meaning": "cheap enough for people to pay for"
+    },
+    {
+      "sentence": "An accu|rate map shows exactly where the footpath ends.",
+      "retry": "Double-check the numbers to make sure your report is accu|rate.",
+      "meaning": "correct and free from mistakes"
+    },
+    {
+      "sentence": "The new textbook will be avai|lable in shops next month.",
+      "retry": "There were no seats avai|lable on the earlier flight.",
+      "meaning": "ready to be used or able to be obtained"
+    },
+    {
+      "sentence": "The new lamps are more effi|cient, so they cost less to run.",
+      "retry": "We need a more effi|cient washing machine for the shared flat.",
+      "meaning": "working well without wasting time or energy"
+    },
+    {
+      "sentence": "The school found a suit|able venue for the end-of-year concert.",
+      "retry": "These boots are suit|able for walking on wet ground.",
+      "meaning": "right for a particular purpose"
+    },
+    {
+      "sentence": "The hotel gave us a temp|orary pass while they replaced our room key.",
+      "retry": "The shop moved to a temp|orary location during building work.",
+      "meaning": "lasting for only a limited period"
+    },
+    {
+      "sentence": "Our neighbours were gene|rous with their time when we moved house.",
+      "retry": "It was gene|rous of the shopkeeper to donate all the leftover bread.",
+      "meaning": "willing to give more than expected"
+    },
+    {
+      "sentence": "The view from the top of the tower was impre|ssive.",
+      "retry": "The team achieved impre|ssive results despite its small budget.",
+      "meaning": "causing admiration"
+    },
+    {
+      "sentence": "We received an unexp|ected visit from relatives who live abroad.",
+      "retry": "An unexp|ected delay meant our train arrived after midnight.",
+      "meaning": "happening without being planned or thought likely"
+    },
+    {
+      "sentence": "We enco|urage children to read for pleasure as well as for school.",
+      "retry": "The teacher tried to enco|urage the quieter students to speak.",
+      "meaning": "give someone confidence or a reason to do something"
+    },
+    {
+      "sentence": "You should apol|ogise for forgetting her birthday.",
+      "retry": "The manager called to apol|ogise for the slow service.",
+      "meaning": "say you are sorry"
+    },
+    {
+      "sentence": "I'd like to res|erve a table for six at lunchtime.",
+      "retry": "Can you res|erve a hotel room near the conference centre?",
+      "meaning": "arrange for something to be kept for later use"
+    },
+    {
+      "sentence": "Will you reco|gnise the house from the old photograph?",
+      "retry": "I did not reco|gnise my colleague with her new haircut.",
+      "meaning": "know someone or something from seeing them before"
+    },
+    {
+      "sentence": "The guide will esti|mate how long the climb takes in wet conditions.",
+      "retry": "Could you esti|mate the cost of replacing the windows?",
+      "meaning": "make a rough calculation or judgement"
+    },
+    {
+      "sentence": "Could you arr|ange transport for the visiting team?",
+      "retry": "I'll arr|ange a meeting with the new suppliers.",
+      "meaning": "organise or plan something"
+    },
+    {
+      "sentence": "Could you con|firm that the booking includes breakfast?",
+      "retry": "Please con|firm your arrival time by email.",
+      "meaning": "say for certain that something is correct or agreed"
+    },
+    {
+      "sentence": "The printer will rep|lace the damaged pages for free.",
+      "retry": "We need to rep|lace the worn tyres before winter.",
+      "meaning": "put something else in the place of something"
+    },
+    {
+      "sentence": "Wear gloves to av|oid touching the cleaning liquid.",
+      "retry": "Leave early to av|oid the traffic near the stadium.",
+      "meaning": "keep away from something or prevent it from happening"
+    },
+    {
+      "sentence": "The bakery may incr|ease production before the holiday.",
+      "retry": "The library plans to incr|ease its opening hours.",
+      "meaning": "make something greater in amount"
+    },
+    {
+      "sentence": "We should red|uce the amount of packaging for each order.",
+      "retry": "Turning the thermostat down can red|uce energy use.",
+      "meaning": "make something less"
+    },
+    {
+      "sentence": "Adding clearer headings will imp|rove the report.",
+      "retry": "New lighting could imp|rove safety on the cycle path.",
+      "meaning": "make something better"
+    },
+    {
+      "sentence": "Regular checks are needed to main|tain the lifts in this building.",
+      "retry": "The caretaker helps main|tain the school grounds.",
+      "meaning": "keep something in good condition"
+    },
+    {
+      "sentence": "I didn't man|age to reach the station before the last train left.",
+      "retry": "Will you man|age to finish the report before lunch?",
+      "meaning": "succeed in doing something difficult"
+    },
+    {
+      "sentence": "I'd sug|gest trying the quieter beach in the next village.",
+      "retry": "Could you sug|gest a cheaper way to send the parcel?",
+      "meaning": "offer an idea for someone to consider"
+    },
+    {
+      "sentence": "Parents often ins|ist that children wear helmets when cycling.",
+      "retry": "The landlord may ins|ist on seeing proof of income.",
+      "meaning": "demand something firmly"
+    },
+    {
+      "sentence": "Did she men|tion who was collecting the children?",
+      "retry": "Don't forget to men|tion the change of address in your letter.",
+      "meaning": "refer to something briefly"
+    },
+    {
+      "sentence": "I couldn't pre|tend to enjoy a meal that was far too salty.",
+      "retry": "The children pre|tend to be firefighters during the game.",
+      "meaning": "act as though something false were true"
+    },
+    {
+      "sentence": "We can ach|ieve our target if enough people sign up.",
+      "retry": "Regular practice helped her ach|ieve the score she needed.",
+      "meaning": "successfully reach a goal"
+    },
+    {
+      "sentence": "I pre|fer the window seat because I can see the countryside.",
+      "retry": "Most of our customers pre|fer to receive receipts by email.",
+      "meaning": "like one option more than another"
+    },
+    {
+      "sentence": "The team didn't res|pond to the first warning on time.",
+      "retry": "We aim to res|pond to all enquiries within two days.",
+      "meaning": "reply or react to something"
+    },
+    {
+      "sentence": "She will att|empt the exam again in June.",
+      "retry": "Only experienced hikers should att|empt the climb in winter.",
+      "meaning": "try to do something"
+    },
+    {
+      "sentence": "She stayed at home to rec|over from a bad chest infection.",
+      "retry": "It took him several weeks to rec|over from the operation.",
+      "meaning": "get better after illness or injury"
+    },
+    {
+      "sentence": "Members may req|uest extra time to return a book.",
+      "retry": "You can req|uest a copy of the receipt at the front desk.",
+      "meaning": "ask for something formally"
+    },
+    {
+      "sentence": "The course will pro|vide all the materials you need.",
+      "retry": "The hostel will pro|vide towels for every guest.",
+      "meaning": "give someone something they need"
+    },
+    {
+      "sentence": "These plants req|uire plenty of sunlight to grow well.",
+      "retry": "Some jobs req|uire experience with spreadsheets.",
+      "meaning": "need or make something necessary"
+    },
+    {
+      "sentence": "These curtains pro|tect the furniture from strong sunlight.",
+      "retry": "A fence should pro|tect children from the traffic on the main road.",
+      "meaning": "keep someone or something safe from harm"
+    },
+    {
+      "sentence": "They will cons|ider moving the event indoors if it rains.",
+      "retry": "We should cons|ider taking the train instead of driving.",
+      "meaning": "think carefully about an option"
+    },
+    {
+      "sentence": "The committee accepted the doctor's recomme|ndation to install handrails.",
+      "retry": "We chose the repair shop on a friend's recomme|ndation.",
+      "meaning": "a suggestion about what someone should do or choose"
     }
   ]
 }

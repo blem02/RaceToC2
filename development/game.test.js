@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { on, once } = require('node:events');
-const { readFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { readFileSync, mkdtempSync, rmSync, utimesSync } = require('node:fs');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
@@ -9,25 +10,16 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { runInNewContext } = require('node:vm');
 const WebSocket = require('ws');
 
-// REQ-PASSAGE-01, REQ-SCORE-01
-const b2SprintAnswers = {
-  umb: 'rella',
-  repa: 'ired',
-  fast: 'en',
-  comp: 'are',
-  advi: 'sed',
-  entr: 'ance',
-  lea: 've',
-  ref: 'und',
-  recom: 'mend',
-  coll: 'ected'
-};
-
 // REQ-HOST-01, REQ-UI-PREVIEW-01, REQ-CI-01
-async function startServer(t, args = ['game/server.js']) {
+async function startServer(t, args = ['game/server.js'], hostFile) {
+  if (!hostFile) {
+    const directory = mkdtempSync(path.join(tmpdir(), 'race-host-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    hostFile = path.join(directory, 'host');
+  }
   const server = spawn(process.execPath, args, {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, PORT: '0', HOST_KEY_FILE: hostFile },
     stdio: ['ignore', 'pipe', 'inherit']
   });
   const closed = once(server, 'close');
@@ -88,6 +80,7 @@ test('serves the playable game, stylesheet, and illustration', { timeout: 10000 
   assert.match(page.headers.get('content-type'), /^text\/html/);
   const html = await page.text();
   assert.match(html, /<output id="readingExcerpt"/);
+  assert.doesNotMatch(html, /id="(?:entryOptions|roomCodeField|hostInvite)"/);
   assert.doesNotMatch(html, /id="readingReview"/);
   assert.match(html, /id="raceHome"[^>]+aria-label="Home"[^>]*>\s*<svg[^>]+aria-hidden="true"/);
   assert.match(html, /id="repeatRace"[^>]+aria-label="Repeat race"[^>]*>\s*<svg[^>]+aria-hidden="true"/);
@@ -131,7 +124,7 @@ function loadGameView(elements, browserGlobals = {}) {
   const html = readFileSync(path.join(__dirname, '../game/index.html'), 'utf8');
   const [, script] = html.match(/<script>([\s\S]+?)<\/script>/);
   // Run the served script with just the DOM methods needed by the tested controls.
-  const stubBoard = elements.board?.insertBefore ? '' : 'renderRaceBoard = () => {};';
+  const stubBoard = elements.board?.insertBefore ? '' : 'renderRaceBoard = (...args) => globalThis.onBoardRender?.(...args);';
   return runInNewContext(`${script}
     ${stubBoard}
     ({ renderState, renderPassage, handle, useSocket: (socket) => { ws = socket; } });`, {
@@ -163,9 +156,12 @@ test('the join form suggests editable names, switches vehicles on the preview, a
   };
   let connection;
   let joinMessage;
+  const storage = new Map();
   loadGameView(elements, {
     Math: Object.assign(Object.create(Math), { random: () => 0 }),
     FormData: Map,
+    localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    crypto: require('node:crypto').webcrypto,
     document: { createElement: () => ({ setAttribute() {} }) },
     location: { protocol: 'http:', host: 'localhost' },
     setTimeout() {},
@@ -195,21 +191,25 @@ test('the join form suggests editable names, switches vehicles on the preview, a
   assert.equal(elements.paintName.textContent, 'Mint green');
   preview.onclick({ currentTarget: preview });
   assert.deepEqual(preview.dataset, { vehicle: 'motorcycle', paint: 'mint' });
-  assert.equal(elements.vehicleName.textContent, 'Motorcycle');
   assert.equal(preview['aria-label'], 'Motorcycle. Switch vehicle to car');
   preview.onclick({ currentTarget: preview });
   assert.deepEqual(preview.dataset, { vehicle: 'car', paint: 'mint' });
-  assert.equal(elements.vehicleName.textContent, 'Car');
+  assert.equal(preview['aria-label'], 'Car. Switch vehicle to motorcycle');
   preview.onclick({ currentTarget: preview });
   elements.login.onsubmit(submit);
   connection.onopen();
-  assert.deepEqual(joinMessage, { type: 'join', name: 'Busy Racer', vehicle: 'motorcycle', paint: 'mint' });
+  const resumeKey = storage.get('race.player.Busy Racer');
+  assert.match(resumeKey, /^[a-f0-9]{64}$/);
+  assert.equal(storage.has('race.lastName'), false, 'An unanswered join cannot enable automatic rejoining');
+  assert.deepEqual(joinMessage, { type: 'join', sessionId: 'initial', name: 'Busy Racer', vehicle: 'motorcycle', paint: 'mint', resumeKey });
   connection.close();
   assert.equal(elements.joinFields.disabled, false);
   assert.equal(elements.joinStatus.textContent, 'Connection lost. Can’t join the lobby.');
   assert.equal(elements.nameError.textContent, '');
 
   elements.login.onsubmit(submit);
+  connection.onopen();
+  assert.equal(joinMessage.resumeKey, resumeKey);
   connection.onmessage({ data: JSON.stringify({ type: 'join-error' }) });
   assert.equal(elements.joinStatus.textContent, '');
   assert.equal(elements.nameError.textContent, 'Enter a name to join.');
@@ -232,23 +232,93 @@ function lobbyElement(...classNames) {
   };
 }
 
+// REQ-CI-01, REQ-SESSION-01, REQ-JOIN-01, REQ-VEHICLE-01
+test('reopening resumes the saved player immediately with the same private key', () => {
+  const key = 'a'.repeat(64);
+  const saved = new Map([['race.lastName', 'Sam'], ['race.player.Sam', key]]);
+  let socket, request;
+  const open = () => {
+    const elements = { joinPanels: lobbyElement(), main: lobbyElement('hidden'), setup: lobbyElement('hidden') };
+    socket = undefined;
+    loadGameView(elements, {
+      localStorage: {
+        getItem: (name) => saved.get(name),
+        setItem: (name, value) => saved.set(name, value)
+      },
+      location: { protocol: 'https:', host: 'game.example' },
+      setTimeout() {}, clearTimeout() {},
+      WebSocket: class {
+        constructor() { socket = this; }
+        send(data) { request = JSON.parse(data); }
+      }
+    });
+    return elements;
+  };
+
+  // Previously joined browsers only have a name and a key.
+  const legacy = open();
+  assert.equal(legacy.joinFields.hidden, true);
+  socket.onopen();
+  assert.deepEqual(request, { type: 'join', sessionId: 'initial', automatic: true, name: 'Sam', resumeKey: key, vehicle: 'car', paint: 'pink' });
+  socket.onclose();
+  assert.equal(legacy.joinFields.hidden, false);
+  assert.equal(legacy.joinFields.disabled, false);
+
+  const restarted = open();
+  socket.onopen();
+  socket.onclose({ code: 4002 });
+  assert.equal(restarted.name.value, 'Sam');
+  assert.equal(restarted.joinFields.hidden, false);
+  assert.equal(restarted.joinFields.disabled, false);
+  assert.equal(restarted.joinStatus.textContent, '');
+  assert.equal(saved.get('race.player.Sam'), key);
+
+  saved.set('race.vehicle', 'motorcycle');
+  saved.set('race.paint', 'lilac');
+  const returning = open();
+  socket.onopen();
+  assert.equal(request.vehicle, 'motorcycle');
+  assert.equal(request.paint, 'lilac');
+  socket.onmessage({ data: JSON.stringify({ type: 'state', phase: 'lobby', hostId: 1, playerId: 1 }) });
+  assert.ok(returning.joinPanels.classList.contains('hidden'));
+  assert.ok(!returning.main.classList.contains('hidden'));
+  assert.ok(!returning.setup.classList.contains('hidden'));
+  assert.equal(saved.get('race.lastName'), 'Sam');
+  assert.equal(saved.get('race.player.Sam'), key);
+  saved.delete('race.lastName');
+  open();
+  assert.equal(socket, undefined);
+  saved.set('race.lastName', 'Unknown');
+  open();
+  assert.equal(socket, undefined);
+});
+
 // REQ-CI-01, REQ-LOBBY-HOST-01
-test('the lobby script switches from the guest hint to setup when the guest becomes host', () => {
+test('the lobby keeps guests waiting when the host is offline and shows setup on host return', () => {
   const elements = { banner: {}, setup: lobbyElement('hidden') };
   const { renderState } = loadGameView(elements);
 
   const players = [{ id: 1, name: 'Racer' }, { id: 2, name: 'Guest' }];
   const lobby = { phase: 'lobby', hostId: 1, playerId: 2, players };
   renderState(lobby);
+  assert.equal(elements.lobbyOptions.hidden, false);
   assert.ok(elements.setup.classList.contains('hidden'));
   assert.equal(elements.banner.textContent, 'Waiting for Racer to start the race.');
 
-  renderState({ ...lobby, hostId: 2, players: players.slice(1) });
+  renderState({ ...lobby, players: players.slice(1) });
+  assert.ok(elements.setup.classList.contains('hidden'));
+  assert.equal(elements.banner.textContent, 'Waiting for the host to reconnect.');
+  renderState({ ...lobby, playerId: 1 });
   assert.ok(!elements.setup.classList.contains('hidden'));
   assert.equal(elements.banner.textContent, "You're the host. Start when everyone is ready.");
 });
 
 // REQ-CI-01, REQ-START-01, REQ-DEMO-01
+const selectIntro = {
+  durationMs: 9000, turnMs: 2000, examples: [{ word: 'garden', real: true }, { word: 'plimble', real: false }]
+};
+
+// REQ-CI-01, REQ-DEMO-01
 const introduction = {
   durationMs: 9000,
   turnMs: 2000,
@@ -282,7 +352,7 @@ function demoElements() {
   return elements;
 }
 
-// REQ-CI-01, REQ-START-01, REQ-DEMO-01, REQ-SCORE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-ENTRY-01
+// REQ-CI-01, REQ-START-01, REQ-DEMO-01, REQ-BOARD-01, REQ-SCORE-01, REQ-SCORE-02, REQ-REVIEW-01, REQ-ENTRY-01
 test('both race lengths demonstrate two submissions before handing the first live input to the player', () => {
   for (const { lengthLabel, target } of [
     { lengthLabel: 'Sprint', target: 5 },
@@ -290,8 +360,11 @@ test('both race lengths demonstrate two submissions before handing the first liv
   ]) {
     let now = 0;
     let tick, keydown;
+    let boardRenders = 0;
     const elements = demoElements();
     const { handle, useSocket } = loadGameView(elements, {
+      WebSocket: { OPEN: 1 },
+      onBoardRender() { boardRenders++; },
       performance: { now: () => now },
       setInterval(callback) { tick = callback; },
       clearInterval() { tick = undefined; },
@@ -302,9 +375,9 @@ test('both race lengths demonstrate two submissions before handing the first liv
       }
     });
     const sent = [];
-    useSocket({ send: (payload) => sent.push(JSON.parse(payload)) });
+    useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
     const starting = { type: 'state', phase: 'starting', mode: 'race', raceId: 7, lengthLabel,
-      difficulty: 'B2', target, startsInMs: 11000, demo: introduction };
+      difficulty: 'B2', target, startsInMs: 11000, demo: introduction, players: [{ id: 1, score: 0 }] };
     const seek = (ms) => { now = ms; tick(); };
     const boxes = () => elements.passage.children.find((child) => child.tag === 'span').children
       .filter((child) => child.tag === 'input');
@@ -313,12 +386,13 @@ test('both race lengths demonstrate two submissions before handing the first liv
     assert.ok(!elements.raceBriefing.classList.contains('hidden'));
     assert.equal(elements.raceBriefingTitle.textContent, 'How to play');
     assert.equal(elements.raceBriefingRules.textContent, '');
-    assert.equal(elements.banner.textContent, `Read and Complete · ${lengthLabel} · B2 – First to ${target} points wins!`);
+    assert.equal(elements.lobbyOptions.hidden, true);
+    assert.ok(elements.banner.classList.contains('hidden'));
     assert.equal(elements.raceCountdown.textContent, '00:09');
     assert.equal(elements.exercise.inert, true);
     assert.equal(elements.yourTurn.hidden, true);
     assert.ok(elements.demoCursor.classList.contains('visible'));
-    assert.equal(elements.progress.textContent, 'Example 1 of 2');
+    assert.equal(elements.progress.hidden, true);
     assert.equal(typed(), '');
     assert.ok(!boxes()[0].focused);
     seek(1200);
@@ -337,7 +411,7 @@ test('both race lengths demonstrate two submissions before handing the first liv
     keydown({ key: 'Enter' });
     elements.nextBtn.onclick();
     seek(4200);
-    assert.equal(elements.progress.textContent, 'Example 2 of 2');
+    assert.equal(elements.progress.hidden, true);
     assert.equal(typed(), '');
     assert.equal(elements.review.children.length, 0);
     seek(6000);
@@ -353,6 +427,8 @@ test('both race lengths demonstrate two submissions before handing the first liv
     assert.equal(elements.raceCountdown.textContent, '00:01');
     assert.equal(elements.yourTurn.hidden, true);
     seek(9000);
+    assert.equal(elements.raceBoard.hidden, false);
+    assert.equal(boardRenders, 1);
     assert.equal(tick, undefined);
     assert.equal(elements.yourTurn.hidden, false);
     assert.ok(elements.raceBriefing.classList.contains('hidden'));
@@ -375,7 +451,12 @@ test('both race lengths demonstrate two submissions before handing the first liv
     assert.equal(tick, undefined);
     assert.equal(elements.exercise.inert, false);
     assert.equal(elements.yourTurn.hidden, true);
-    assert.equal(elements.progress.textContent, 'Round 1');
+    assert.equal(elements.progress.textContent, 'Read and complete the sentences');
+    assert.ok(elements.banner.classList.contains('hidden'));
+    assert.equal(elements.roundPoints, undefined);
+    assert.equal(boardRenders, 1, 'Round 1 keeps the tutorial standings');
+    handle({ ...starting, phase: 'running', players: [{ id: 1, score: 1 }] });
+    assert.equal(boardRenders, 2, 'Score changes still update the standings');
     assert.equal(elements.review.children.length, 0);
     assert.equal(boxes()[0].focused, true);
     assert.equal(typed(), '');
@@ -383,6 +464,11 @@ test('both race lengths demonstrate two submissions before handing the first liv
     boxes()[1].value = 'e';
     elements.submitBtn.onclick();
     assert.deepEqual(sent, [{ type: 'submit', raceId: 7, index: 0, answers: ['ce'] }]);
+    handle({ type: 'passage', raceId: 7, index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
+    handle({ type: 'result', index: 0, answers: ['ce'], results: [{ correct: true, answer: 'ce' }], reviewMs: 0 });
+    assert.equal(typed(), 'ce');
+    assert.ok(boxes().every((input) => input.disabled));
+    assert.equal(elements.nextBtn.disabled, false);
   }
 });
 
@@ -401,7 +487,7 @@ test('late arrivals see the current correction or both static examples with redu
     assert.match(elements.demoSummary.children[0].textContent, /coat/);
     assert.match(elements.demoSummary.children[1].textContent, /boik.*book/);
     if (!reduced) {
-      assert.equal(elements.progress.textContent, 'Example 2 of 2');
+      assert.equal(elements.progress.hidden, true);
       assert.equal(elements.review.children[0].textContent, 'Corrected text');
     }
   }
@@ -414,6 +500,7 @@ test('joining during Your turn skips the demo and waits for the shared first pas
   handle({ type: 'state', phase: 'starting', mode: 'race', raceId: 4, lengthLabel: 'Sprint',
     difficulty: 'C2', target: 5, startsInMs: 1250, demo: introduction });
   assert.equal(elements.yourTurn.hidden, false);
+  assert.ok(elements.banner.classList.contains('hidden'));
   assert.ok(elements.exercise.classList.contains('hidden'));
   assert.ok(elements.raceBriefing.classList.contains('hidden'));
   assert.equal(elements.passage.children.length, 0);
@@ -522,7 +609,7 @@ test('Interactive Reading previews the bridge and highlights and shows feedback 
     replaceChildren(...children) { this.children = children; }
   });
   const elements = Object.fromEntries([
-    'setup', 'raceLengthStep', 'difficultyStep', 'lengthHeading', 'difficultyHeading', 'raceMode', 'selectMode',
+    'setup', 'raceLengthStep', 'difficultyStep', 'difficultyChoices', 'lengthHeading', 'difficultyHeading', 'raceMode', 'selectMode',
     'readingMode', 'raceBriefing', 'readingTitle', 'readingChoices', 'lengthStep', 'startRace',
     'banner', 'readingFeedback', 'readingContinue'
   ].map((id) => [id, node()]));
@@ -553,7 +640,10 @@ test('Interactive Reading previews the bridge and highlights and shows feedback 
   const sent = [];
   useSocket({ readyState: 1, send: (payload) => sent.push(JSON.parse(payload)) });
   const submit = { preventDefault() {}, currentTarget: elements.lengthStep };
+  const newLevels = [{ disabled: false }, { disabled: false }];
+  elements.difficultyChoices.querySelectorAll = () => newLevels;
   elements.readingMode.onclick();
+  assert.ok(newLevels.every(({ disabled }) => disabled));
   assert.ok(elements.raceLengthStep.classList.contains('hidden'));
   assert.equal(elements.raceLengthFields.disabled, true);
   assert.ok(!elements.difficultyStep.classList.contains('hidden'));
@@ -592,6 +682,14 @@ test('Interactive Reading previews the bridge and highlights and shows feedback 
     handle({ type: 'reading-result', raceId: 7, index: 1, results: [{ answer: bridgeOptions[0], correct: chosen === 0 }] });
     assert.deepEqual(outcomes(), expected);
   }
+
+  handle({ ...bridgeStep });
+  elements.readingForm.querySelectorAll = readingSubmit.currentTarget.querySelectorAll;
+  handle({ type: 'reading-result', raceId: 7, index: 1, response: [bridgeOptions[1]],
+    results: [{ answer: bridgeOptions[0], correct: false }] });
+  assert.deepEqual(outcomes(), ['correct', 'incorrect', undefined]);
+  assert.ok(elements.readingChoices.children.every((label) => label.firstElementChild.disabled));
+  assert.equal(elements.readingPassage.textContent, passageWithGap.replace('[Missing sentence]', bridgeOptions[1]));
 
   handle({
     type: 'reading-step', raceId: 7, index: 2, total: 6, title: 'Highlight the Answer',
@@ -704,11 +802,6 @@ test('Select enables Continue after feedback and reorders every lane before reve
     type: 'state', mode: 'select', raceId: 7, lengthLabel: 'Sprint',
     difficulty: 'B2', target: 10, playerId: 1, hostId: 1
   };
-  handle({ ...state, phase: 'starting', startsInMs: 5000 });
-  assert.equal(elements.raceBoard.hidden, true);
-  assert.equal(elements.raceBriefingTitle.textContent, 'Select · Sprint · B2');
-  assert.match(elements.raceBriefingRules.textContent, /10 words.*5 seconds per word.*Continue/);
-
   handle({ type: 'select-word', raceId: 7, index: 0, total: 10, word: 'adequate', timeMs: 5000 });
   assert.equal(elements.selectProgress.textContent, 'Word 1 of 10');
   assert.equal(elements.selectWord.textContent, 'adequate');
@@ -874,16 +967,16 @@ test('answer boxes disable mobile automatic capitalization and display lowercase
 });
 
 // REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01
-test('only the lobby host can start and the next player takes over when they leave', { timeout: 10000 }, async (t) => {
+test('only the original host can start, even after leaving and returning', { timeout: 10000 }, async (t) => {
   const address = await startServer(t);
   const host = await connectPlayer(t, address);
   host.send({ type: 'join', name: 'Racer' });
   const first = await host.receive('state');
   assert.equal(first.hostId, first.playerId);
 
-  const nextHost = await connectPlayer(t, address);
-  nextHost.send({ type: 'join', name: 'Racer' });
-  const second = await nextHost.receive('state');
+  const sameName = await connectPlayer(t, address);
+  sameName.send({ type: 'join', name: 'Racer' });
+  const second = await sameName.receive('state');
   assert.equal(second.hostId, first.playerId);
   assert.notEqual(second.hostId, second.playerId);
 
@@ -891,25 +984,37 @@ test('only the lobby host can start and the next player takes over when they lea
   guest.send({ type: 'join', name: 'Guest' });
   const guestLobby = await guest.receive('state');
   assert.equal(guestLobby.hostId, first.playerId);
-  assert.equal((await nextHost.receive('state')).hostId, first.playerId);
+  assert.equal((await sameName.receive('state')).hostId, first.playerId);
 
   const start = { type: 'start', mode: 'race', length: 'sprint', difficulty: 'B2' };
-  nextHost.send({ ...start, playerId: first.playerId });
-  await nextHost.flush();
+  sameName.send({ ...start, playerId: first.playerId });
+  await sameName.flush();
 
   host.socket.close();
-  for (const player of [nextHost, guest]) {
+  for (const player of [sameName, guest]) {
     const lobby = await player.receive('state');
     assert.equal(lobby.phase, 'lobby');
-    assert.equal(lobby.hostId, second.playerId);
+    assert.equal(lobby.hostId, first.playerId);
     assert.deepEqual(lobby.players.map(({ id }) => id), [second.playerId, guestLobby.playerId]);
   }
 
-  nextHost.send(start);
-  for (const player of [nextHost, guest]) {
+  sameName.send(start);
+  await sameName.flush();
+  assert.ok(first.resumeKey);
+  assert.notEqual(first.resumeKey, second.resumeKey);
+  const returning = await connectPlayer(t, address);
+  returning.send({ type: 'join', name: 'Racer', resumeKey: first.resumeKey });
+  assert.equal((await returning.receive('state')).playerId, first.playerId);
+  for (const player of [sameName, guest]) {
+    const lobby = await player.receive('state');
+    assert.equal(lobby.phase, 'lobby');
+    assert.equal(lobby.resumeKey, undefined);
+  }
+  returning.send(start);
+  for (const player of [sameName, guest, returning]) {
     const starting = await player.receive('state');
     assert.equal(starting.phase, 'starting');
-    assert.equal(starting.hostId, second.playerId);
+    assert.equal(starting.hostId, first.playerId);
     assert.equal(starting.lengthLabel, 'Sprint');
     assert.equal(starting.difficulty, 'B2');
   }
@@ -973,10 +1078,9 @@ test('only the host can end a countdown or race and start again with the same pl
   host.send({ ...confirm, raceId: first.raceId });
   await host.flush();
   guest.send({ ...confirm, raceId: round.raceId });
-  const { prefix } = round.tokens.find((token) => Object.hasOwn(token, 'prefix'));
   const submission = { type: 'submit', raceId: round.raceId, index: round.index };
   guest.send({ ...submission, raceId: first.raceId, answers: [''] });
-  guest.send({ ...submission, answers: [b2SprintAnswers[prefix]] });
+  guest.send({ ...submission, answers: [b2SprintAnswer(round)] });
   const result = await guest.receive('result');
   assert.equal(result.results[0].correct, true);
   assert.equal((await sharedState('running')).players[0].score, 1);
@@ -1006,12 +1110,111 @@ function visiblePassage({ tokens }) {
 }
 
 // REQ-CI-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01
+function b2SprintAnswer(round) {
+  const visible = visiblePassage(round);
+  const prompts = require('../tasks/b2/1-point.json').sprint.flatMap(({ sentence, retry }) => [sentence, retry]);
+  return prompts.find((prompt) => maskedSentence(prompt) === visible)?.match(/\|([a-z]+)/i)?.[1];
+}
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02
+function passageForPoints(text, points) {
+  const keep = new Set(Array.from({ length: points }, (_, index) => Math.floor((index + 0.5) * 5 / points)));
+  let index = 0;
+  return text.replaceAll('|', () => keep.has(index++) ? '|' : '');
+}
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-SETUP-01, REQ-SELECT-BANK-01
+test('B1 and C1 can start both expanded modes and keep the bank private', () => {
+  const { createGame } = require('../game/engine');
+  for (const difficulty of ['B1', 'C1']) {
+    for (const [mode, length] of [['race', 'sprint'], ['race', 'long-distance'], ['select', 'sprint']]) {
+      let now = 0;
+      const game = createGame({
+        readTask: (file) => require('../tasks/' + file),
+        identify: () => ({ hash: 'host' }), saveHost() {},
+        now: () => now, setTimeout() {}, clearTimeout() {}
+      });
+      const messages = [];
+      const ws = { readyState: 1, send: (data) => messages.push(JSON.parse(data)) };
+      game.receive(ws, { type: 'join', name: 'Racer' });
+      game.receive(ws, { type: 'start', mode: 'reading', difficulty });
+      assert.equal(game.snapshot().phase, 'lobby');
+      game.receive(ws, { type: 'start', mode, length, difficulty });
+      assert.equal(messages.at(-1).difficulty, difficulty);
+      assert.equal(messages.at(-1).phase, 'starting');
+      now = 11000;
+      game.tick();
+      const first = messages.at(-2);
+      assert.equal(first.type, mode === 'select' ? 'select-word' : 'passage');
+      if (mode === 'race') {
+        assert.equal(first.tokens.filter((token) => token.prefix !== undefined).length, length === 'sprint' ? 1 : 5);
+        assert.ok(first.tokens.every((token) => !Object.hasOwn(token, 'answer')));
+      } else {
+        const bank = require('../tasks/' + difficulty.toLowerCase() + '/select.json');
+        assert.ok([...bank.real, ...bank.invented].includes(first.word));
+        assert.equal(Object.hasOwn(first, 'real'), false);
+      }
+    }
+  }
+});
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-SCORE-02
+test('B1 and C1 Long-distance draw each shorter round from its own ten tasks', (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  const { createGame } = require('../game/engine');
+  for (const difficulty of ['B1', 'C1']) {
+    const bank = points => require(`../tasks/${difficulty.toLowerCase()}/${points}-point.json`)['long-distance'];
+    const texts = new Set(bank(5).map(text => text.replaceAll('|', '')));
+    for (const points of [2, 3, 4]) {
+      assert.equal(bank(points).length, 10);
+      for (const passage of bank(points)) {
+        assert.equal(passage.match(/[a-z]+\|[a-z]+/gi)?.length, points);
+        const text = passage.replaceAll('|', '');
+        assert.ok(!texts.has(text));
+        texts.add(text);
+      }
+    }
+    now = 0;
+    const game = createGame({
+      readTask: file => require('../tasks/' + file), identify: () => ({ hash: 'host' }),
+      saveHost() {}, now: () => now, setTimeout() {}, clearTimeout() {}
+    });
+    let round;
+    const ws = { readyState: 1, send(data) {
+      const message = JSON.parse(data);
+      if (message.type === 'passage') round = message;
+    } };
+    game.receive(ws, { type: 'join', name: 'Racer' });
+    game.receive(ws, { type: 'start', mode: 'race', length: 'long-distance', difficulty });
+    now = 11000;
+    game.tick();
+    for (const [index, points] of [5, 5, 4, 3, 2].entries()) {
+      assert.equal(round.index, index);
+      assert.equal(round.maxPoints, points);
+      const source = bank(points).find(text => maskedSentence(text) === visiblePassage(round));
+      assert.ok(source, difficulty + ' ' + points + '-point task');
+      const answers = [...source.matchAll(/\|([a-z]+)/gi)].map(match => match[1]);
+      if (index === 1) answers.fill('', 3);
+      const raceId = round.raceId;
+      game.receive(ws, { type: 'submit', raceId, index, answers });
+      now += 60000;
+      game.receive(ws, { type: 'next', raceId, index });
+    }
+    assert.equal(round.maxPoints, 1);
+  }
+});
+
+// REQ-CI-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01
 test('all one-point banks pair each sentence with a new context and a meaning', () => {
-  for (const level of ['b2', 'c2']) {
+  for (const level of ['b1', 'b2', 'c1', 'c2']) {
+    const multi = require(`../tasks/${level}/5-point.json`)['long-distance'];
+    assert.equal(new Set(multi.map((text) => text.replaceAll('|', ''))).size, 50);
+    assert.ok(multi.every((text) => text.split('|').length === 6));
     const banks = require(`../tasks/${level}/1-point.json`);
     for (const length of ['sprint', 'long-distance']) {
       const bank = banks[length];
-      assert.ok(Array.isArray(bank) && bank.length > 0, `Missing ${level} ${length} bank`);
+      assert.equal(new Set(bank.map(({ sentence }) => sentence.replaceAll('|', ''))).size, 50);
       for (const [index, { sentence, retry, meaning }] of bank.entries()) {
         const label = `${level} ${length}, entry ${index + 1}`;
         for (const prompt of [sentence, retry]) {
@@ -1089,7 +1292,7 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
     assert.equal(gaps.length, 1);
     const [gap] = gaps;
     assert.equal(Object.hasOwn(gap, 'answer'), false);
-    const answer = b2SprintAnswers[gap.prefix];
+    const answer = b2SprintAnswer(passage);
     assert.ok(answer, `Missing test answer for B2 Sprint prefix "${gap.prefix}"`);
     assert.equal(gap.len, answer.length);
     const visible = visiblePassage(passage);
@@ -1183,7 +1386,7 @@ test('Long-distance uses every point bank and a correct retry can win the race',
     assert.ok(!Object.hasOwn(round, 'total'));
     assert.equal(round.maxPoints, points);
 
-    const bank = require(`../tasks/c2/${points}-point.json`)['long-distance'];
+    const bank = require(`../tasks/c2/${points === 1 ? 1 : 5}-point.json`)['long-distance'];
     const visible = visiblePassage(round);
     let source;
     if (index === 8) {
@@ -1194,7 +1397,7 @@ test('Long-distance uses every point bank and a correct retry can win the race',
       source = task?.sentence;
       if (index === 5) missedTask = task;
     } else {
-      source = bank.find((text) => maskedSentence(text) === visible);
+      source = bank.map((text) => passageForPoints(text, points)).find((text) => maskedSentence(text) === visible);
     }
     assert.ok(source, `Expected a task from the C2 ${points}-point bank`);
     const text = source.replaceAll('|', '');
@@ -1223,7 +1426,7 @@ test('Long-distance uses every point bank and a correct retry can win the race',
 });
 
 // REQ-CI-01, REQ-SELECT-BANK-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-RACE-END-01, REQ-START-01, REQ-DEMO-01, REQ-VEHICLE-01
-test('Select uses shared words and per-player deadlines, then ranks only by correct answers', { timeout: 25000 }, async (t) => {
+test('Select uses shared words and per-player deadlines, then ranks only by correct answers', { timeout: 36000 }, async (t) => {
   const address = await startServer(t);
   const host = await connectPlayer(t, address);
   const guest = await connectPlayer(t, address);
@@ -1246,7 +1449,10 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   };
   const b2 = require('../tasks/b2/select.json');
   const c2 = require('../tasks/c2/select.json');
-  for (const { real, invented, meanings } of [b2, c2]) {
+  for (const { real, invented, meanings } of [require('../tasks/b1/select.json'), b2, require('../tasks/c1/select.json'), c2]) {
+    assert.equal(new Set([...real, ...invented]).size, 50);
+    assert.equal(real.length, 25);
+    assert.equal(invented.length, 25);
     assert.ok(Array.isArray(real) && Array.isArray(invented), 'Both Select word lists must stay compatible with older running servers');
     assert.deepEqual(Object.keys(meanings).sort(), [...real].sort());
     assert.ok(Object.values(meanings).every((meaning) => typeof meaning === 'string' && meaning.trim()));
@@ -1268,8 +1474,11 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   host.send({ type: 'start', mode: 'select', length: 'sprint', difficulty: 'B2' });
   const starting = await together('starting');
   assert.equal(starting.mode, 'select');
-  assert.ok(starting.startsInMs > 4500 && starting.startsInMs <= 5000);
-  assert.equal(starting.demo, undefined);
+  assert.ok(starting.startsInMs > 10500 && starting.startsInMs <= 11000);
+  assert.deepEqual(starting.demo, selectIntro);
+  for (const { word } of starting.demo.examples) {
+    for (const bank of [b2, c2]) assert.ok(![...bank.real, ...bank.invented].includes(word));
+  }
   assert.equal(starting.target, 10);
   const first = await host.receive('select-word');
   const firstShown = performance.now();
@@ -1334,6 +1543,7 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   assert.equal(repeated.lengthLabel, 'Sprint');
   assert.equal(repeated.difficulty, 'B2');
   assert.equal(repeated.target, 10);
+  assert.deepEqual(repeated.demo, selectIntro);
   assert.deepEqual(repeated.players, running.players);
   assert.equal(repeated.selectWords, undefined);
   host.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });
@@ -1341,6 +1551,7 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   host.send({ type: 'start', mode: 'select', length: 'long-distance', difficulty: 'C2' });
   const longStart = await together('starting');
   assert.equal(longStart.target, 20);
+  assert.deepEqual(longStart.demo, selectIntro);
   assert.equal(longStart.difficulty, 'C2');
   for (let index = 0; index < 20; index++) {
     round = await host.receive('select-word');
@@ -1541,4 +1752,202 @@ test('Interactive Reading ends when the shared question timer expires and keeps 
   player.send({ type: 'reading-answer', raceId, index: 1, answers: [bridge.answer] });
   player.send({ type: 'end-race', raceId, confirmation: 'end race' });
   assert.equal((await player.receive('state')).phase, 'lobby');
+});
+
+// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-SESSION-01
+test('host ownership survives a server restart and an empty lobby', async (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'race-restart-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'host');
+  const original = await startServer(t, undefined, file);
+  const host = await connectPlayer(t, original);
+  host.send({ type: 'join', name: 'First' });
+  const first = await host.receive('state');
+  host.socket.close();
+  await once(host.socket, 'close');
+  assert.notEqual(readFileSync(file, 'utf8'), first.resumeKey);
+  const automatic = { type: 'join', name: 'First', resumeKey: first.resumeKey, automatic: true };
+  const refresh = await connectPlayer(t, original);
+  refresh.send(automatic);
+  assert.equal((await refresh.receive('state')).playerId, first.hostId);
+  const address = await startServer(t, undefined, file);
+  const stale = await connectPlayer(t, address);
+  const closed = once(stale.socket, 'close');
+  stale.send(automatic);
+  assert.equal((await closed)[0], 4002);
+  const guest = await connectPlayer(t, address);
+  guest.send({ type: 'join', name: 'First' });
+  const state = await guest.receive('state');
+  assert.equal(state.players.length, 1);
+  assert.notEqual(state.playerId, state.hostId);
+  const back = await connectPlayer(t, address);
+  back.send({ type: 'join', name: 'First', resumeKey: first.resumeKey });
+  assert.equal((await back.receive('state')).playerId, state.hostId);
+  const old = new Date(Date.now() - 301000);
+  utimesSync(file, old, old);
+  const expired = await startServer(t, undefined, file);
+  const newHost = await connectPlayer(t, expired);
+  newHost.send({ type: 'join', name: 'New host' });
+  const cleanLobby = await newHost.receive('state');
+  assert.equal(cleanLobby.playerId, cleanLobby.hostId);
+  assert.deepEqual(cleanLobby.players.map(({ name }) => name), ['New host']);
+
+});
+
+// REQ-CI-01, REQ-SESSION-01, REQ-REVIEW-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+for (const mode of ['race', 'select', 'reading']) {
+  test(`${mode} restores the same round and feedback after everyone leaves`, { timeout: 16000 }, async (t) => {
+    const address = await startServer(t);
+    const join = { type: 'join', name: 'Player', resumeKey: 'b'.repeat(64) };
+    const reconnect = async (previous) => {
+      if (previous) {
+        previous.socket.close();
+        await once(previous.socket, 'close');
+      }
+      const client = await connectPlayer(t, address);
+      client.send(join);
+      return client;
+    };
+    let player = await reconnect();
+    const lobby = await player.receive('state');
+    player.send({ type: 'start', mode, length: mode === 'reading' ? null : 'sprint', difficulty: 'B2' });
+    const { raceId } = await player.receive('state');
+    const type = { race: 'passage', select: 'select-word', reading: 'reading-step' }[mode];
+    const first = await player.receive(type);
+    await player.receive('state');
+    await delay(50);
+    player = await reconnect(player);
+    const resumed = await player.receive(type);
+    if (mode !== 'race') assert.ok(resumed.timeMs < first.timeMs);
+    assert.deepEqual({ ...resumed, timeMs: first.timeMs }, { ...first, timeMs: first.timeMs });
+    assert.equal((await player.receive('state')).playerId, lobby.playerId);
+    const answers = mode === 'race' ? [b2SprintAnswer(first)]
+      : require('../tasks/b2/interactive-reading.json').words.map(({ answer }) => answer);
+    const submit = { type: mode === 'race' ? 'submit' : mode + '-answer', raceId, index: 0, answers, real: true };
+    const result = mode === 'race' ? 'result' : mode + '-result';
+    player.send(submit);
+    const feedback = await player.receive(result);
+    if (mode === 'race') await player.receive('state');
+    player = await reconnect(player);
+    assert.equal((await player.receive(type)).index, 0);
+    const replay = await player.receive(result);
+    assert.deepEqual(replay.results ?? replay.outcome, feedback.results ?? feedback.outcome);
+    const state = await player.receive('state');
+    if (mode === 'race') {
+      assert.equal(state.players[0].score, 1);
+      assert.deepEqual(replay.answers, answers);
+    }
+    if (mode === 'reading') assert.deepEqual(replay.response, answers);
+    player.send(submit);
+    player.send({ type: mode === 'race' ? 'next' : mode + '-next', raceId, index: 0 });
+    assert.equal((await player.receive(type)).index, 1);
+  });
+}
+
+// REQ-CI-01, REQ-LOBBY-HOST-01, REQ-SESSION-01, REQ-SELECT-PLAY-01
+test('a guest resumes a timed word while the host stays online and only the newest tab can play', { timeout: 22000 }, async (t) => {
+  const address = await startServer(t);
+  const host = await connectPlayer(t, address);
+  host.send({ type: 'join', name: 'Host' });
+  const { playerId: hostId } = await host.receive('state');
+  const guest = await connectPlayer(t, address);
+  guest.send({ type: 'join', name: 'Guest' });
+  const { playerId, resumeKey } = await guest.receive('state');
+  await host.receive('state');
+  host.send({ type: 'start', mode: 'select', length: 'sprint', difficulty: 'B2' });
+  await host.receive('state');
+  await guest.receive('state');
+  const first = await guest.receive('select-word');
+  await guest.receive('state');
+  await host.receive('select-word');
+  await host.receive('state');
+  guest.send({ type: 'select-answer', raceId: first.raceId, index: 0, real: true });
+  await guest.receive('select-result');
+  guest.send({ type: 'select-next', raceId: first.raceId, index: 0 });
+  const second = await guest.receive('select-word');
+  guest.socket.close();
+  assert.equal((await host.receive('state')).players.length, 1);
+  const rejoin = async () => {
+    const client = await connectPlayer(t, address);
+    client.send({ type: 'join', name: 'Guest', resumeKey });
+    const word = await client.receive('select-word');
+    assert.equal(word.index, 1);
+    assert.equal(word.word, second.word);
+    const state = await client.receive('state');
+    assert.equal(state.playerId, playerId);
+    assert.equal(state.hostId, hostId);
+    assert.equal((await host.receive('state')).players.length, 2);
+    return client;
+  };
+  const oldTab = await rejoin();
+  const closed = once(oldTab.socket, 'close');
+  const newTab = await rejoin();
+  assert.equal((await closed)[0], 4001);
+  assert.equal((await newTab.receive('select-result')).outcome, 'timeout');
+  newTab.send({ type: 'select-next', raceId: first.raceId, index: 1 });
+  assert.equal((await newTab.receive('select-word')).index, 2);
+});
+
+// REQ-CI-01, REQ-SELECT-DEMO-01, REQ-SELECT-PLAY-01
+test('Select demonstrates both choices and Continue before enabling a timed word', () => {
+  for (const reduced of [false, true]) {
+    const elements = demoElements();
+    for (const id of ['selectExercise', 'selectYes', 'selectNo', 'selectFeedback', 'selectContinue', 'selectQuestion']) {
+      elements[id] = demoElement(id);
+    }
+    elements.selectExercise.hidden = true;
+    let now = 0, tick;
+    const { handle } = loadGameView(elements, {
+      document: { createElement: demoElement }, performance: { now: () => now },
+      matchMedia: () => ({ matches: !reduced }),
+      setInterval(callback) { tick = callback; }, clearInterval() { tick = undefined; }
+    });
+    const starting = { type: 'state', mode: 'select', phase: 'starting', startsInMs: 11000,
+      demo: selectIntro, raceId: 7, target: 10, lengthLabel: 'Sprint', difficulty: 'B2' };
+    handle(starting);
+    assert.equal(elements.raceCountdown.textContent, '00:09');
+    assert.equal(elements.raceBriefingTitle.textContent, 'How to play');
+    assert.match(elements.selectDemoRules.textContent, /10 words.*5 seconds per word.*Continue/s);
+    assert.equal(elements.raceBoard.hidden, true);
+    assert.equal(elements.selectExercise.inert, true);
+    assert.equal(elements.selectExercise.hidden, reduced);
+    assert.equal(elements.demoSummary.classList.contains('visually-hidden'), !reduced);
+    assert.match(elements.demoSummary.children[0].textContent, /Yes.*garden/);
+    assert.match(elements.demoSummary.children[1].textContent, /No.*plimble/);
+    if (!reduced) {
+      assert.equal(elements.selectWord.textContent, 'garden');
+      assert.equal(elements.selectProgress.hidden, true);
+      assert.equal(elements.selectTimer.textContent, '5 s');
+      now = 1850; tick();
+      assert.ok(elements.selectYes.classList.contains('demo-pressed'));
+      elements.selectYes.onclick();
+      now = 3900; tick();
+      assert.match(elements.selectFeedback.textContent, /Correct.*real/);
+      assert.ok(elements.selectContinue.classList.contains('demo-pressed'));
+      assert.ok(!elements.selectContinue.focused);
+      elements.selectContinue.onclick();
+      now = 5850; tick();
+      assert.ok(elements.selectNo.classList.contains('demo-pressed'));
+      elements.selectNo.onclick();
+      now = 7000;
+      handle({ ...starting, startsInMs: 4000 });
+      assert.equal(elements.selectWord.textContent, 'plimble');
+      assert.match(elements.selectFeedback.textContent, /Correct.*invented/);
+      assert.ok(elements.selectNo.classList.contains('demo-choice'));
+      assert.ok(!elements.selectYes.classList.contains('demo-choice'));
+    }
+    now = 9000; tick();
+    assert.equal(elements.yourTurn.hidden, false);
+    assert.equal(elements.selectExercise.hidden, true);
+    assert.equal(elements.selectDemoRules.hidden, true);
+    assert.equal(elements.selectExercise.inert, false);
+    assert.ok(!elements.selectNo.classList.contains('demo-choice'));
+    handle({ type: 'select-word', raceId: 7, index: 0, total: 10, word: 'adequate', timeMs: 5000 });
+    assert.equal(elements.yourTurn.hidden, true);
+    assert.equal(elements.selectProgress.textContent, 'Word 1 of 10');
+    assert.equal(elements.selectProgress.hidden, false);
+    assert.equal(elements.selectTimer.textContent, '5 s');
+    assert.equal(elements.selectYes.disabled, false);
+    assert.equal(elements.selectQuestion.focused, true);
+  }
 });

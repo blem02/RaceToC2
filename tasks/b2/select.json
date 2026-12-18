@@ -15,7 +15,16 @@
     "obstacle",
     "persuade",
     "reluctant",
-    "reliable"
+    "reliable",
+    "convenient",
+    "accurate",
+    "temporary",
+    "generous",
+    "encourage",
+    "estimate",
+    "suitable",
+    "impressive",
+    "unexpected"
   ],
   "invented": [
     "avenditious",
@@ -33,7 +42,16 @@
     "obsterish",
     "prendable",
     "remalitive",
-    "tovalent"
+    "tovalent",
+    "abstructal",
+    "chervance",
+    "detramble",
+    "enlasticity",
+    "falperish",
+    "inadvertal",
+    "overflent",
+    "prescoval",
+    "sustenablet"
   ],
   "meanings": {
     "adequate": "good enough for what is needed",
@@ -51,6 +69,15 @@
     "obstacle": "something that makes it harder to make progress",
     "persuade": "to convince someone to do or believe something",
     "reluctant": "unwilling or hesitant to do something",
-    "reliable": "able to be trusted to work or do what is expected"
+    "reliable": "able to be trusted to work or do what is expected",
+    "convenient": "easy to use or suitable for your plans",
+    "accurate": "correct and free from mistakes",
+    "temporary": "lasting for only a limited period",
+    "generous": "willing to give more than expected",
+    "encourage": "give someone confidence or a reason to do something",
+    "estimate": "make a rough calculation or judgement",
+    "suitable": "right for a particular purpose",
+    "impressive": "causing admiration",
+    "unexpected": "happening without being planned or thought likely"
   }
 }

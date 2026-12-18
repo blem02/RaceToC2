@@ -49,6 +49,206 @@
       "sentence": "The witness's account was inad|missible because the evidence had been obtained without a warrant.",
       "retry": "The judge ruled the anonymous letter inad|missible as evidence, so the jury never saw it.",
       "meaning": "barred from being used as evidence in court"
+    },
+    {
+      "sentence": "The decree purported to abro|gate the treaty without consulting its other signatories.",
+      "retry": "The new administration lacked the authority to abro|gate the agreement by executive order.",
+      "meaning": "formally cancel a law, right or agreement"
+    },
+    {
+      "sentence": "The opening letters adum|brate a theory that the author developed in her final book.",
+      "retry": "The preliminary sketches adum|brate the spatial scheme of the completed building.",
+      "meaning": "outline or foreshadow something without giving full details"
+    },
+    {
+      "sentence": "The delegates accepted the unexpected invitation with alac|rity.",
+      "retry": "She took up the awkward assignment with an alac|rity that surprised her colleagues.",
+      "meaning": "quick and cheerful willingness"
+    },
+    {
+      "sentence": "The grant was designed to ameli|orate conditions in the overcrowded residences.",
+      "retry": "Advance payments could ameli|orate the difficulties faced by students from low-income households.",
+      "meaning": "make a difficult or unpleasant situation better"
+    },
+    {
+      "sentence": "The committee retreated to an ano|dyne statement that everyone could endorse.",
+      "retry": "Critics found the official reply ano|dyne given the severity of the allegations.",
+      "meaning": "unlikely to offend or cause disagreement, often because it is bland"
+    },
+    {
+      "sentence": "His anti|pathy to public ceremony was evident in his refusal to attend the unveiling.",
+      "retry": "She made little effort to conceal her anti|pathy towards the proposed merger.",
+      "meaning": "a strong feeling of dislike"
+    },
+    {
+      "sentence": "The curator warned that the story about the stolen sculpture was almost certainly apocr|yphal.",
+      "retry": "The designer's supposed bet with the mayor appears to be apocr|yphal.",
+      "meaning": "widely told but probably untrue"
+    },
+    {
+      "sentence": "The chair found the comparison with the earlier inquiry unusually appo|site.",
+      "retry": "Her reference to the omitted clause was appo|site at that moment in the debate.",
+      "meaning": "particularly suitable or relevant"
+    },
+    {
+      "sentence": "The engineers introduced a curved screen to atte|nuate the sound reflected by the rear wall.",
+      "retry": "A layer of dense fabric can atte|nuate vibrations from the old machinery.",
+      "meaning": "reduce the force, strength or effect of something"
+    },
+    {
+      "sentence": "The measured tone of the letter seemed to be|lie the writer's considerable distress.",
+      "retry": "The apparent simplicity of the notation can be|lie the precision it requires.",
+      "meaning": "give a false impression of something or conceal its true nature"
+    },
+    {
+      "sentence": "The court's ruling will circum|scribe the regulator's discretion in cases of this kind.",
+      "retry": "Conditions attached to the grant could circum|scribe the university's freedom to choose its partners.",
+      "meaning": "set limits on something"
+    },
+    {
+      "sentence": "The panel insisted on a response commen|surate with the seriousness of the breach.",
+      "retry": "Her pay was hardly commen|surate with the responsibilities she had assumed.",
+      "meaning": "matching something in size, degree or importance"
+    },
+    {
+      "sentence": "The broker showed no compu|nction about concealing the conflict of interest.",
+      "retry": "They erased the relevant correspondence without apparent compu|nction.",
+      "meaning": "a feeling of guilt or unease about wrongdoing"
+    },
+    {
+      "sentence": "The process produced sharper images but a conco|mitant increase in energy use.",
+      "retry": "A reduction in laboratory staffing brought a conco|mitant decline in the number of duplicate tests.",
+      "meaning": "occurring together with something else"
+    },
+    {
+      "sentence": "The paper tends to conf|late the accuracy of predictions with their commercial usefulness.",
+      "retry": "The report should not conf|late failure to record consent with failure to obtain it.",
+      "meaning": "treat separate things as though they are the same"
+    },
+    {
+      "sentence": "The agreement was conti|ngent on approval from both governing bodies.",
+      "retry": "The award was conti|ngent on the trainee completing a period of supervised work.",
+      "meaning": "dependent on an uncertain condition"
+    },
+    {
+      "sentence": "The economist identified a counter|vailing pressure from the rising cost of credit.",
+      "retry": "Stronger local demand may exert a counter|vailing influence on the decline in export sales.",
+      "meaning": "working against an opposing force or tendency"
+    },
+    {
+      "sentence": "The review was unusually defer|ential to the judgement of the former director.",
+      "retry": "His manner remained defer|ential even when he doubted the chair's reasoning.",
+      "meaning": "showing respect by giving way to someone else's judgement"
+    },
+    {
+      "sentence": "The trial documented the delet|erious effect of prolonged vibration on the older joints.",
+      "retry": "Long exposure to strong light proved delet|erious to several dyes used in the tapestries.",
+      "meaning": "causing harm"
+    },
+    {
+      "sentence": "The revised policy attempts to deli|neate the powers of the two regulatory bodies.",
+      "retry": "The agreement helped deli|neate where the council's authority ended.",
+      "meaning": "describe or define the limits clearly"
+    },
+    {
+      "sentence": "The committee made only a desu|ltory attempt to consult the people affected.",
+      "retry": "Their desu|ltory conversation drifted from rental contracts to the price of coffee.",
+      "meaning": "lacking a clear plan, purpose or sustained effort"
+    },
+    {
+      "sentence": "She remained diff|ident about presenting work that senior colleagues already admired.",
+      "retry": "He was initially diff|ident when asked to challenge the architect's figures in public.",
+      "meaning": "shy or lacking confidence in oneself"
+    },
+    {
+      "sentence": "A single afternoon at the archive should disa|buse visitors of the idea that its records are complete.",
+      "retry": "The accountant tried to disa|buse the board of the notion that the reserve could cover the entire project.",
+      "meaning": "make someone realise that a belief is mistaken"
+    },
+    {
+      "sentence": "An unexplained discr|epancy between the two tallies delayed publication.",
+      "retry": "The surveyor found a discr|epancy between the plans and the actual width of the stairway.",
+      "meaning": "a difference between things that should agree"
+    },
+    {
+      "sentence": "A disint|erested observer was asked to oversee the counting of ballots.",
+      "retry": "The parties agreed to appoint a disint|erested assessor with no financial ties to either firm.",
+      "meaning": "impartial because one has no personal stake"
+    },
+    {
+      "sentence": "Her ebul|lient account of the premiere was infectious.",
+      "retry": "The normally reserved conductor was ebul|lient after the orchestra's first overseas performance.",
+      "meaning": "full of energy, enthusiasm and cheerfulness"
+    },
+    {
+      "sentence": "The official remained noncom|mittal when asked whether his department would fund the change.",
+      "retry": "Her noncom|mittal reply committed her to neither of the proposals.",
+      "meaning": "avoiding a clear expression of opinion or intent"
+    },
+    {
+      "sentence": "The defence hoped the archived records would exon|erate its client.",
+      "retry": "The subsequent inquiry was able to exon|erate the officer whom the press had blamed.",
+      "meaning": "show that someone is free from blame"
+    },
+    {
+      "sentence": "The archivist was fasti|dious about recording even trivial variations in handwriting.",
+      "retry": "Our copy editor is fasti|dious about the consistency of punctuation in long quotations.",
+      "meaning": "very attentive to detail and demanding about accuracy or tidiness"
+    },
+    {
+      "sentence": "A fortu|itous discovery in an unlabelled box supplied the missing illustration.",
+      "retry": "The agreement began with a fortu|itous meeting at a delayed railway connection.",
+      "meaning": "happening by chance"
+    },
+    {
+      "sentence": "The negotiator seemed imper|vious to appeals to tradition.",
+      "retry": "The panel was imper|vious to criticism of its methods unless a demonstrable error was found.",
+      "meaning": "unaffected by something"
+    },
+    {
+      "sentence": "Her inci|sive critique made the argument's unspoken premise obvious.",
+      "retry": "The reviewer offered an inci|sive account of the novel's shifting point of view.",
+      "meaning": "clear and sharply analytical"
+    },
+    {
+      "sentence": "The curator acknowledged the incon|gruity of a shiny display case in the reconstructed medieval kitchen.",
+      "retry": "An elaborate drum roll was an obvious incon|gruity in the otherwise restrained ceremony.",
+      "meaning": "an instance of something looking or seeming out of place"
+    },
+    {
+      "sentence": "The chair's inscr|utable expression offered no clue to her voting intentions.",
+      "retry": "The margin notes were inscr|utable until the editor found a contemporary list of abbreviations.",
+      "meaning": "very difficult to understand or interpret"
+    },
+    {
+      "sentence": "The diplomat treated her interl|ocutor as a partner in the negotiation.",
+      "retry": "An attentive interl|ocutor can help a speaker make a difficult argument clearer.",
+      "meaning": "someone taking part in a conversation or discussion"
+    },
+    {
+      "sentence": "The association remained intran|sigent despite a significant concession on working hours.",
+      "retry": "Both factions were intran|sigent when the mediator proposed sharing the chairmanship.",
+      "meaning": "unwilling to change an opinion or compromise"
+    },
+    {
+      "sentence": "Her lac|onic reply conveyed both surprise and impatience.",
+      "retry": "The foreman's lac|onic account occupied only half a page.",
+      "meaning": "using very few words"
+    },
+    {
+      "sentence": "The inquiry described the manager's menda|cious testimony in unusually direct terms.",
+      "retry": "The author is especially good at exposing the report's menda|cious use of apparently precise statistics.",
+      "meaning": "deliberately dishonest"
+    },
+    {
+      "sentence": "The team judged early spring a propi|tious time to reopen the mountain route.",
+      "retry": "Rising demand made conditions propi|tious for launching the new service.",
+      "meaning": "favourable for a particular action or outcome"
+    },
+    {
+      "sentence": "The paper depends on a reco|ndite distinction understood by only a few specialists.",
+      "retry": "She made an unexpectedly entertaining lecture out of a reco|ndite topic in medieval law.",
+      "meaning": "obscure and difficult for most people to understand"
     }
   ],
   "long-distance": [
@@ -101,6 +301,206 @@
       "sentence": "Her propensity for digr|ession turned a brief introduction into a history of the entire project.",
       "retry": "A long digr|ession about the author’s childhood interrupted the discussion of the novel’s ending.",
       "meaning": "a departure from the main topic of a speech or piece of writing"
+    },
+    {
+      "sentence": "The new administration lacked the authority to abro|gate the agreement by executive order.",
+      "retry": "The decree purported to abro|gate the treaty without consulting its other signatories.",
+      "meaning": "formally cancel a law, right or agreement"
+    },
+    {
+      "sentence": "The preliminary sketches adum|brate the spatial scheme of the completed building.",
+      "retry": "The opening letters adum|brate a theory that the author developed in her final book.",
+      "meaning": "outline or foreshadow something without giving full details"
+    },
+    {
+      "sentence": "She took up the awkward assignment with an alac|rity that surprised her colleagues.",
+      "retry": "The delegates accepted the unexpected invitation with alac|rity.",
+      "meaning": "quick and cheerful willingness"
+    },
+    {
+      "sentence": "Advance payments could ameli|orate the difficulties faced by students from low-income households.",
+      "retry": "The grant was designed to ameli|orate conditions in the overcrowded residences.",
+      "meaning": "make a difficult or unpleasant situation better"
+    },
+    {
+      "sentence": "Critics found the official reply ano|dyne given the severity of the allegations.",
+      "retry": "The committee retreated to an ano|dyne statement that everyone could endorse.",
+      "meaning": "unlikely to offend or cause disagreement, often because it is bland"
+    },
+    {
+      "sentence": "She made little effort to conceal her anti|pathy towards the proposed merger.",
+      "retry": "His anti|pathy to public ceremony was evident in his refusal to attend the unveiling.",
+      "meaning": "a strong feeling of dislike"
+    },
+    {
+      "sentence": "The designer's supposed bet with the mayor appears to be apocr|yphal.",
+      "retry": "The curator warned that the story about the stolen sculpture was almost certainly apocr|yphal.",
+      "meaning": "widely told but probably untrue"
+    },
+    {
+      "sentence": "Her reference to the omitted clause was appo|site at that moment in the debate.",
+      "retry": "The chair found the comparison with the earlier inquiry unusually appo|site.",
+      "meaning": "particularly suitable or relevant"
+    },
+    {
+      "sentence": "A layer of dense fabric can atte|nuate vibrations from the old machinery.",
+      "retry": "The engineers introduced a curved screen to atte|nuate the sound reflected by the rear wall.",
+      "meaning": "reduce the force, strength or effect of something"
+    },
+    {
+      "sentence": "The apparent simplicity of the notation can be|lie the precision it requires.",
+      "retry": "The measured tone of the letter seemed to be|lie the writer's considerable distress.",
+      "meaning": "give a false impression of something or conceal its true nature"
+    },
+    {
+      "sentence": "Conditions attached to the grant could circum|scribe the university's freedom to choose its partners.",
+      "retry": "The court's ruling will circum|scribe the regulator's discretion in cases of this kind.",
+      "meaning": "set limits on something"
+    },
+    {
+      "sentence": "Her pay was hardly commen|surate with the responsibilities she had assumed.",
+      "retry": "The panel insisted on a response commen|surate with the seriousness of the breach.",
+      "meaning": "matching something in size, degree or importance"
+    },
+    {
+      "sentence": "They erased the relevant correspondence without apparent compu|nction.",
+      "retry": "The broker showed no compu|nction about concealing the conflict of interest.",
+      "meaning": "a feeling of guilt or unease about wrongdoing"
+    },
+    {
+      "sentence": "A reduction in laboratory staffing brought a conco|mitant decline in the number of duplicate tests.",
+      "retry": "The process produced sharper images but a conco|mitant increase in energy use.",
+      "meaning": "occurring together with something else"
+    },
+    {
+      "sentence": "The report should not conf|late failure to record consent with failure to obtain it.",
+      "retry": "The paper tends to conf|late the accuracy of predictions with their commercial usefulness.",
+      "meaning": "treat separate things as though they are the same"
+    },
+    {
+      "sentence": "The award was conti|ngent on the trainee completing a period of supervised work.",
+      "retry": "The agreement was conti|ngent on approval from both governing bodies.",
+      "meaning": "dependent on an uncertain condition"
+    },
+    {
+      "sentence": "Stronger local demand may exert a counter|vailing influence on the decline in export sales.",
+      "retry": "The economist identified a counter|vailing pressure from the rising cost of credit.",
+      "meaning": "working against an opposing force or tendency"
+    },
+    {
+      "sentence": "His manner remained defer|ential even when he doubted the chair's reasoning.",
+      "retry": "The review was unusually defer|ential to the judgement of the former director.",
+      "meaning": "showing respect by giving way to someone else's judgement"
+    },
+    {
+      "sentence": "Long exposure to strong light proved delet|erious to several dyes used in the tapestries.",
+      "retry": "The trial documented the delet|erious effect of prolonged vibration on the older joints.",
+      "meaning": "causing harm"
+    },
+    {
+      "sentence": "The agreement helped deli|neate where the council's authority ended.",
+      "retry": "The revised policy attempts to deli|neate the powers of the two regulatory bodies.",
+      "meaning": "describe or define the limits clearly"
+    },
+    {
+      "sentence": "Their desu|ltory conversation drifted from rental contracts to the price of coffee.",
+      "retry": "The committee made only a desu|ltory attempt to consult the people affected.",
+      "meaning": "lacking a clear plan, purpose or sustained effort"
+    },
+    {
+      "sentence": "He was initially diff|ident when asked to challenge the architect's figures in public.",
+      "retry": "She remained diff|ident about presenting work that senior colleagues already admired.",
+      "meaning": "shy or lacking confidence in oneself"
+    },
+    {
+      "sentence": "The accountant tried to disa|buse the board of the notion that the reserve could cover the entire project.",
+      "retry": "A single afternoon at the archive should disa|buse visitors of the idea that its records are complete.",
+      "meaning": "make someone realise that a belief is mistaken"
+    },
+    {
+      "sentence": "The surveyor found a discr|epancy between the plans and the actual width of the stairway.",
+      "retry": "An unexplained discr|epancy between the two tallies delayed publication.",
+      "meaning": "a difference between things that should agree"
+    },
+    {
+      "sentence": "The parties agreed to appoint a disint|erested assessor with no financial ties to either firm.",
+      "retry": "A disint|erested observer was asked to oversee the counting of ballots.",
+      "meaning": "impartial because one has no personal stake"
+    },
+    {
+      "sentence": "The normally reserved conductor was ebul|lient after the orchestra's first overseas performance.",
+      "retry": "Her ebul|lient account of the premiere was infectious.",
+      "meaning": "full of energy, enthusiasm and cheerfulness"
+    },
+    {
+      "sentence": "Her noncom|mittal reply committed her to neither of the proposals.",
+      "retry": "The official remained noncom|mittal when asked whether his department would fund the change.",
+      "meaning": "avoiding a clear expression of opinion or intent"
+    },
+    {
+      "sentence": "The subsequent inquiry was able to exon|erate the officer whom the press had blamed.",
+      "retry": "The defence hoped the archived records would exon|erate its client.",
+      "meaning": "show that someone is free from blame"
+    },
+    {
+      "sentence": "Our copy editor is fasti|dious about the consistency of punctuation in long quotations.",
+      "retry": "The archivist was fasti|dious about recording even trivial variations in handwriting.",
+      "meaning": "very attentive to detail and demanding about accuracy or tidiness"
+    },
+    {
+      "sentence": "The agreement began with a fortu|itous meeting at a delayed railway connection.",
+      "retry": "A fortu|itous discovery in an unlabelled box supplied the missing illustration.",
+      "meaning": "happening by chance"
+    },
+    {
+      "sentence": "The panel was imper|vious to criticism of its methods unless a demonstrable error was found.",
+      "retry": "The negotiator seemed imper|vious to appeals to tradition.",
+      "meaning": "unaffected by something"
+    },
+    {
+      "sentence": "The reviewer offered an inci|sive account of the novel's shifting point of view.",
+      "retry": "Her inci|sive critique made the argument's unspoken premise obvious.",
+      "meaning": "clear and sharply analytical"
+    },
+    {
+      "sentence": "An elaborate drum roll was an obvious incon|gruity in the otherwise restrained ceremony.",
+      "retry": "The curator acknowledged the incon|gruity of a shiny display case in the reconstructed medieval kitchen.",
+      "meaning": "an instance of something looking or seeming out of place"
+    },
+    {
+      "sentence": "The margin notes were inscr|utable until the editor found a contemporary list of abbreviations.",
+      "retry": "The chair's inscr|utable expression offered no clue to her voting intentions.",
+      "meaning": "very difficult to understand or interpret"
+    },
+    {
+      "sentence": "An attentive interl|ocutor can help a speaker make a difficult argument clearer.",
+      "retry": "The diplomat treated her interl|ocutor as a partner in the negotiation.",
+      "meaning": "someone taking part in a conversation or discussion"
+    },
+    {
+      "sentence": "Both factions were intran|sigent when the mediator proposed sharing the chairmanship.",
+      "retry": "The association remained intran|sigent despite a significant concession on working hours.",
+      "meaning": "unwilling to change an opinion or compromise"
+    },
+    {
+      "sentence": "The foreman's lac|onic account occupied only half a page.",
+      "retry": "Her lac|onic reply conveyed both surprise and impatience.",
+      "meaning": "using very few words"
+    },
+    {
+      "sentence": "The author is especially good at exposing the report's menda|cious use of apparently precise statistics.",
+      "retry": "The inquiry described the manager's menda|cious testimony in unusually direct terms.",
+      "meaning": "deliberately dishonest"
+    },
+    {
+      "sentence": "Rising demand made conditions propi|tious for launching the new service.",
+      "retry": "The team judged early spring a propi|tious time to reopen the mountain route.",
+      "meaning": "favourable for a particular action or outcome"
+    },
+    {
+      "sentence": "She made an unexpectedly entertaining lecture out of a reco|ndite topic in medieval law.",
+      "retry": "The paper depends on a reco|ndite distinction understood by only a few specialists.",
+      "meaning": "obscure and difficult for most people to understand"
     }
   ]
 }
