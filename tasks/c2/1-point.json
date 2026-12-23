@@ -181,8 +181,8 @@
       "meaning": "full of energy, enthusiasm and cheerfulness"
     },
     {
-      "sentence": "The official remained noncom|mittal when asked whether his department would fund the change.",
-      "retry": "Her noncom|mittal reply committed her to neither of the proposals.",
+      "sentence": "The official remained non|committal when asked whether his department would fund the change.",
+      "retry": "Her non|committal reply committed her to neither of the proposals.",
       "meaning": "avoiding a clear expression of opinion or intent"
     },
     {
@@ -433,8 +433,8 @@
       "meaning": "full of energy, enthusiasm and cheerfulness"
     },
     {
-      "sentence": "Her noncom|mittal reply committed her to neither of the proposals.",
-      "retry": "The official remained noncom|mittal when asked whether his department would fund the change.",
+      "sentence": "Her non|committal reply committed her to neither of the proposals.",
+      "retry": "The official remained non|committal when asked whether his department would fund the change.",
       "meaning": "avoiding a clear expression of opinion or intent"
     },
     {

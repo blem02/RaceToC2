@@ -12,6 +12,7 @@
     box-sizing: border-box; font: inherit; width: 1.3em; padding: 0; margin: 0 1px; text-align: center;
     border: 1px solid #888; border-radius: 3px; background: #fafafa;
   }
+  .text input.optional { border-style: dashed; }
   .text input:is(:focus, .demo-focus) { outline: 2px solid #2458a6; outline-offset: -2px; }
   .text input:disabled { opacity: 1; color: inherit; }
   .text input.ok, .perfect { border-color: #2a9d3f; background: #e6f7e9; }
@@ -909,11 +910,11 @@ function showYourTurn() {
   $('yourTurn').hidden = false;
 }
 
-// REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+// REQ-START-01, REQ-RACE-END-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
 function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, readingMinutes, demo: introduction }) {
   // The server holds the first exercise through the entire turn cue, including for late arrivals.
   const countdownMs = startsInMs - (introduction?.turnMs ?? 0);
-  if (introduction && countdownMs <= 0) return showYourTurn();
+  if (introduction && (introduction.durationMs === 0 || countdownMs <= 0)) return showYourTurn();
   const deadline = performance.now() + countdownMs;
   const briefing = $('raceBriefing');
   const timer = $('raceCountdown');
@@ -1037,8 +1038,16 @@ function resetRaceView() {
   $('finalRaceError').hidden = true;
 }
 
+// REQ-RACE-END-01, REQ-START-01, REQ-SESSION-01
+function syncRaceView(raceId) {
+  if (activeRaceId !== null && activeRaceId !== raceId) resetRaceView();
+  activeRaceId = raceId;
+}
+
 // REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
 function handle(m) {
+  // A polling client can receive the first exercise after missing the short Repeat cue.
+  if (m.type === 'passage' || m.type === 'select-word' || m.type === 'reading-step') syncRaceView(m.raceId);
   if (m.type === 'state') renderState(m);
   if (m.type === 'start-error') {
     restoreStartControls();
@@ -1143,9 +1152,9 @@ function renderRaceBoard({ mode, phase, players, playerId, target }, replaying =
 // REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01
 function renderState(s) {
   const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
-  const repeating = s.phase === 'starting' && activeRaceId !== null && s.raceId !== activeRaceId;
-  if (returningToLobby || repeating) resetRaceView();
-  activeRaceId = s.raceId ?? null;
+  const raceId = s.raceId ?? null;
+  if (s.phase === 'starting' || returningToLobby) syncRaceView(raceId);
+  else activeRaceId = raceId;
   const lobbyOptions = $('lobbyOptions');
   if (lobbyOptions) lobbyOptions.hidden = s.phase !== 'lobby';
   const isHost = s.playerId === s.hostId;
@@ -1602,7 +1611,7 @@ function renderWordReview(missedWords = []) {
   $('wordReview').hidden = false;
 }
 
-// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-SCORE-02, REQ-DEMO-01
+// REQ-PASSAGE-01, REQ-PASSAGE-02, REQ-ENTRY-01, REQ-SCORE-02, REQ-DEMO-01, REQ-SPELLING-01
 function drawExercise(tokens, heading) {
   const wordInputs = [];
   $('passage').replaceChildren();
@@ -1631,7 +1640,14 @@ function drawExercise(tokens, heading) {
       input.autocomplete = 'off';
       input.setAttribute('autocapitalize', 'off');
       input.spellcheck = false;
-      input.setAttribute('aria-label', `Word ${wordInputs.length}, missing letter ${i + 1} of ${token.len}`);
+      const optional = i >= (token.minLen ?? token.len);
+      if (optional) {
+        input.className = 'optional';
+        input.title = 'Optional for some spellings';
+      }
+      const character = token.allowHyphen ? 'character' : 'letter';
+      const label = `Word ${wordInputs.length}, missing ${character} ${i + 1} of ${token.len}`;
+      input.setAttribute('aria-label', optional ? `${label}, optional for some spellings` : label);
       boxes.push(input);
       word.append(input);
     }
@@ -1641,26 +1657,33 @@ function drawExercise(tokens, heading) {
   return wordInputs;
 }
 
-// REQ-PASSAGE-01, REQ-ENTRY-01, REQ-REVIEW-01
+// REQ-PASSAGE-01, REQ-ENTRY-01, REQ-REVIEW-01, REQ-SPELLING-01
 function renderPassage(message) {
   clearInterval(reviewTimer);
   passage = message;
   gaps = drawExercise(message.tokens, 'Read and complete the sentences');
   letters = gaps.flat();
-  letters.forEach((input, position) => {
-    input.oninput = () => {
-      input.value = input.value.replace(/[^a-z]/gi, '').toLowerCase();
-      if (input.value) (letters[position + 1] || $('submitBtn')).focus();
-    };
-    input.onfocus = () => input.select();
-    input.onkeydown = (event) => {
-      if (event.key !== 'Backspace') return;
-      event.preventDefault();
-      const target = input.value ? input : letters[position - 1];
-      if (!target) return;
-      target.value = '';
-      if (target !== input) target.focus();
-    };
+  const gapTokens = message.tokens.filter((token) => token.prefix !== undefined);
+  let position = 0;
+  gaps.forEach((boxes, index) => {
+    const disallowed = gapTokens[index].allowHyphen ? /[^a-z-]/gi : /[^a-z]/gi;
+    for (const input of boxes) {
+      const previous = letters[position - 1];
+      const next = letters[++position] || $('submitBtn');
+      input.oninput = () => {
+        input.value = input.value.replace(disallowed, '').toLowerCase();
+        if (input.value) next.focus();
+      };
+      input.onfocus = () => input.select();
+      input.onkeydown = (event) => {
+        if (event.key !== 'Backspace') return;
+        event.preventDefault();
+        const target = input.value ? input : previous;
+        if (!target) return;
+        target.value = '';
+        if (target !== input) target.focus();
+      };
+    }
   });
   letters[0]?.focus();
 }

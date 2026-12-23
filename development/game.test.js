@@ -329,6 +329,9 @@ const introduction = {
   ]
 };
 
+// REQ-CI-01, REQ-START-01, REQ-RACE-END-01
+const repeatCue = { durationMs: 0, turnMs: 2000, examples: [] };
+
 // REQ-CI-01, REQ-DEMO-01
 function demoElement(tag) {
   return {
@@ -569,15 +572,27 @@ test('the host can end an active race and gets Home and Repeat after results', (
   assert.equal(elements.finalRaceError.hidden, false);
   assert.equal(elements.repeatRace.disabled, false);
   elements.repeatRace.onclick();
-  renderState({ ...running, phase: 'starting', mode: 'race', raceId: 2, playerId: 1, startsInMs: 11000, demo: introduction });
+  renderState({ ...running, phase: 'starting', mode: 'race', raceId: 2, playerId: 1, startsInMs: 2000, demo: repeatCue });
   assert.equal(elements.endRace.hidden, false);
   assert.equal(elements.finalRaceActions.hidden, true);
   assert.equal(elements.wordReview.hidden, true);
   assert.equal(elements.finalRaceError.hidden, true);
-  assert.equal(elements.raceCountdown.textContent, '00:09');
+  assert.equal(elements.yourTurn.hidden, false);
+  assert.ok(elements.raceBriefing.classList.contains('hidden'));
+  assert.ok(elements.exercise.classList.contains('hidden'));
+  assert.equal(elements.demoSummary.children.length, 0);
+  handle({ type: 'passage', raceId: 2, index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
+  assert.equal(elements.yourTurn.hidden, true);
+  assert.ok(!elements.exercise.classList.contains('hidden'));
   renderState({ ...finished, playerId: 1, raceId: 2 });
+  elements.repeatRace.onclick();
+  handle({ type: 'passage', raceId: 3, index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
+  renderState({ ...running, mode: 'race', raceId: 3, playerId: 1 });
+  assert.equal(elements.wordReview.hidden, true);
+  assert.ok(!elements.exercise.classList.contains('hidden'));
+  renderState({ ...finished, playerId: 1, raceId: 3 });
   elements.raceHome.onclick();
-  assert.deepEqual(sent.at(-1), { type: 'race-home', raceId: 2 });
+  assert.deepEqual(sent.at(-1), { type: 'race-home', raceId: 3 });
   renderState({ phase: 'lobby', raceId: null, playerId: 1, hostId: 1 });
   assert.equal(elements.endRace.hidden, true);
   assert.equal(elements.finalRaceActions.hidden, true);
@@ -930,8 +945,8 @@ test('final standings show one personal list of words and meanings', () => {
   assert.equal(elements.wordReviewEmpty.hidden, false);
 });
 
-// REQ-CI-01, REQ-ENTRY-01
-test('answer boxes disable mobile automatic capitalization and display lowercase letters', () => {
+// REQ-CI-01, REQ-ENTRY-01, REQ-SPELLING-01
+test('answer boxes handle lowercase letters, optional characters, and hyphenated spellings', () => {
   const elements = {
     passage: { replaceChildren() {}, append() {} },
     review: { replaceChildren() {} },
@@ -957,13 +972,25 @@ test('answer boxes disable mobile automatic capitalization and display lowercase
     }
   });
 
-  renderPassage({ index: 0, maxPoints: 1, tokens: [{ prefix: 'ra', len: 2, after: '.' }] });
-  assert.equal(inputs.length, 2);
-  assert.deepEqual(inputs.map((input) => input.attributes.get('autocapitalize')), ['off', 'off']);
+  renderPassage({ index: 0, maxPoints: 2, tokens: [
+    { prefix: 'trad', len: 5, minLen: 4, allowHyphen: true, after: '' },
+    { prefix: 'ra', len: 2, after: '.' }
+  ] });
+  assert.equal(inputs.length, 7);
+  assert.ok(inputs.every((input) => input.attributes.get('autocapitalize') === 'off'));
+  assert.equal(inputs[0].className, undefined);
+  assert.equal(inputs[4].className, 'optional');
+  assert.match(inputs[4].attributes.get('aria-label'), /optional/);
   inputs[0].value = 'C';
   inputs[0].oninput();
   assert.equal(inputs[0].value, 'c');
   assert.equal(inputs[1].focused, true);
+  inputs[1].value = '-';
+  inputs[1].oninput();
+  assert.equal(inputs[1].value, '-');
+  inputs[5].value = '-';
+  inputs[5].oninput();
+  assert.equal(inputs[5].value, '');
 });
 
 // REQ-CI-01, REQ-LOBBY-HOST-01, REQ-START-01
@@ -1122,6 +1149,63 @@ function passageForPoints(text, points) {
   let index = 0;
   return text.replaceAll('|', () => keep.has(index++) ? '|' : '');
 }
+
+// REQ-CI-01, REQ-SPELLING-01, REQ-SCORE-01, REQ-REVIEW-01, REQ-SESSION-01
+test('Read and Complete scores both regional spellings and preserves the accepted form in review', (t) => {
+  const { createGame } = require('../game/engine');
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  const game = createGame({
+    readTask(file) {
+      if (file !== 'c1/5-point.json') return require('../tasks/' + file);
+      return { 'long-distance': [
+        'We will prior|itise our neig|hbour. The trad|eoff is that we prom|ise to fix the ty|res later.'
+      ] };
+    },
+    identify: () => ({ hash: 'host' }), saveHost() {},
+    now: () => now, setTimeout() {}, clearTimeout() {}
+  });
+  const messages = [];
+  const ws = { readyState: 1, send: (data) => messages.push(JSON.parse(data)) };
+  game.receive(ws, { type: 'join', name: 'Racer' });
+  game.receive(ws, { type: 'start', mode: 'race', length: 'long-distance', difficulty: 'C1' });
+  now = 11000;
+  game.tick();
+
+  const round = messages.at(-2);
+  assert.equal(round.type, 'passage');
+  assert.deepEqual(round.tokens.filter((token) => Object.hasOwn(token, 'prefix')), [
+    { prefix: 'prior', len: 5, after: '' },
+    { prefix: 'neig', len: 5, after: '.', minLen: 4 },
+    { prefix: 'trad', len: 5, after: '', minLen: 4, allowHyphen: true },
+    { prefix: 'prom', len: 3, after: '' },
+    { prefix: 't', len: 4, after: '' }
+  ]);
+  const { raceId, index } = round;
+  const answers = ['ITIZE', 'hbor', 'e-off', 'ize', 'ires'];
+  game.receive(ws, { type: 'submit', raceId, index, answers });
+  const feedback = messages.at(-2);
+  assert.equal(feedback.type, 'result');
+  assert.deepEqual(feedback.results, [
+    { answer: 'itize', correct: true },
+    { answer: 'hbor', correct: true },
+    { answer: 'e-off', correct: true },
+    { answer: 'ise', correct: false },
+    { answer: 'ires', correct: true }
+  ]);
+  assert.equal(feedback.reviewMs, 6000);
+  assert.equal(messages.at(-1).players[0].score, 4);
+
+  game.resumeRound(ws, ws.player);
+  assert.deepEqual(messages.at(-2), round);
+  assert.deepEqual(messages.at(-1), { ...feedback, answers });
+
+  now += feedback.reviewMs;
+  game.receive(ws, { type: 'next', raceId, index });
+  game.receive(ws, { type: 'submit', raceId, index: index + 1, answers: ['itise', 'hbour', 'eoff', 'ise', 'yres'] });
+  assert.equal(messages.at(-2).results.every(({ correct }) => correct), true);
+  assert.equal(messages.at(-1).players[0].score, 9);
+});
 
 // REQ-CI-01, REQ-PASSAGE-01, REQ-SETUP-01, REQ-SELECT-BANK-01
 test('B1 and C1 can start both expanded modes and keep the bank private', () => {
@@ -1351,7 +1435,8 @@ test('Sprint schedules overlapping retries once, keeps reviews private, and scor
   assert.equal(repeated.phase, 'starting');
   assert.notEqual(repeated.raceId, initialCountdown.raceId);
   assert.equal(repeated.mode, 'race');
-  assert.deepEqual(repeated.demo, initialCountdown.demo);
+  assert.deepEqual(repeated.demo, repeatCue);
+  assert.ok(repeated.startsInMs > 0 && repeated.startsInMs <= repeatCue.turnMs);
   assert.equal(repeated.lengthLabel, 'Sprint');
   assert.equal(repeated.difficulty, 'B2');
   assert.deepEqual(repeated.players, opponentCountdown.players);
@@ -1543,9 +1628,16 @@ test('Select uses shared words and per-player deadlines, then ranks only by corr
   assert.equal(repeated.lengthLabel, 'Sprint');
   assert.equal(repeated.difficulty, 'B2');
   assert.equal(repeated.target, 10);
-  assert.deepEqual(repeated.demo, selectIntro);
+  assert.deepEqual(repeated.demo, repeatCue);
+  assert.ok(repeated.startsInMs > 0 && repeated.startsInMs <= repeatCue.turnMs);
   assert.deepEqual(repeated.players, running.players);
   assert.equal(repeated.selectWords, undefined);
+  const replayWord = await host.receive('select-word');
+  assert.equal(replayWord.raceId, repeated.raceId);
+  assert.equal(replayWord.index, 0);
+  assert.equal(replayWord.timeMs, 5000);
+  assert.deepEqual(await guest.receive('select-word'), replayWord);
+  await together('running');
   host.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });
   assert.equal((await together('lobby')).mode, null);
   host.send({ type: 'start', mode: 'select', length: 'long-distance', difficulty: 'C2' });
@@ -1711,6 +1803,8 @@ for (const [level, minutes] of [['B2', 7], ['C2', 8]]) {
       assert.equal(repeated.difficulty, 'C2');
       assert.equal(repeated.lengthLabel, null);
       assert.equal(repeated.readingMinutes, minutes);
+      assert.deepEqual(repeated.demo, repeatCue);
+      assert.ok(repeated.startsInMs > 0 && repeated.startsInMs <= repeatCue.turnMs);
       assert.deepEqual(await guest.receive('state'), { ...repeated, playerId: guestId });
       host.send({ type: 'race-home', raceId: repeated.raceId });
       host.send({ type: 'end-race', raceId: repeated.raceId, confirmation: 'end race' });

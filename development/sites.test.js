@@ -8,7 +8,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-// REQ-SITES-01, REQ-CI-01, REQ-LOBBY-HOST-01, REQ-SESSION-01, REQ-SELECT-PLAY-01
+// REQ-SITES-01, REQ-CI-01, REQ-LOBBY-HOST-01, REQ-SESSION-01, REQ-SELECT-PLAY-01, REQ-START-01, REQ-RACE-END-01
 test('Sites builds independently and preserves one host and timed progress across requests', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'race-site-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -141,6 +141,25 @@ test('Sites builds independently and preserves one host and timed progress acros
   assert.equal(newHost.playerId, newHost.hostId);
   assert.equal(newHost.phase, 'lobby');
   assert.equal(newHost.players.length, 1);
+  const [soloStart] = await post('c', 'new', start);
+  now += 11000;
+  await post('c', 'new');
+  for (let index = 0; index < soloStart.target; index++) {
+    now += 5000;
+    await post('c', 'new', { type: 'select-next', raceId: soloStart.raceId, index });
+  }
+  const [replay] = await post('c', 'new', { type: 'repeat-race', raceId: soloStart.raceId });
+  assert.equal(replay.phase, 'starting');
+  assert.deepEqual(replay.demo, { durationMs: 0, turnMs: 2000, examples: [] });
+  now += 1200;
+  const [remainingCue] = await post('c', 'new');
+  assert.equal(remainingCue.startsInMs, 800);
+  assert.deepEqual(remainingCue.demo, replay.demo);
+  now += 800;
+  const [replayWord] = await post('c', 'new');
+  assert.equal(replayWord.type, 'select-word');
+  assert.equal(replayWord.index, 0);
+  assert.equal(replayWord.raceId, replay.raceId);
 
   // Room creation and rejoining never attach a player to another room.
   const allocate = async () => {

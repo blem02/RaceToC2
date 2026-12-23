@@ -1,6 +1,70 @@
 // REQ-EXPIRY-01
 const EMPTY_LOBBY_MS = 5 * 60_000;
 
+// REQ-SPELLING-01
+// Match complete words so a spelling change cannot accidentally accept a different word.
+const SPELLING_VARIANTS = new Map([
+  ...[
+    ['amortised', 'amortized'],
+    ['apologise', 'apologize'],
+    ['apologised', 'apologized'],
+    ['cancelled', 'canceled'],
+    ['candour', 'candor'],
+    ['catalogue', 'catalog'],
+    ['centre', 'center'],
+    ['colour', 'color'],
+    ['digitised', 'digitized'],
+    ['enquiries', 'inquiries'],
+    ['enquiry', 'inquiry'],
+    ['kilometres', 'kilometers'],
+    ['neighbour', 'neighbor'],
+    ['neighbourhood', 'neighborhood'],
+    ['non-committal', 'noncommittal'],
+    ['organise', 'organize'],
+    ['organiser', 'organizer'],
+    ['organisers', 'organizers'],
+    ['prioritise', 'prioritize'],
+    ['recognise', 'recognize'],
+    ['re-identified', 'reidentified'],
+    ['regularise', 'regularize'],
+    ['trade-off', 'tradeoff'],
+    ['travelling', 'traveling'],
+    ['tyres', 'tires']
+  ].flatMap(([british, american]) => [[british, american], [american, british]]),
+  // The British spelling identifies the noun. An authored "license" could be a verb.
+  ['licence', 'license']
+]);
+
+// REQ-SPELLING-01
+function fitSpellingPrefix(token) {
+  const { prefix, answer } = token;
+  const shown = prefix.match(/[a-z-]*$/i)[0];
+  const variant = SPELLING_VARIANTS.get(shown.toLowerCase() + answer);
+  if (!variant) return token;
+
+  // Older banks may have a gap that starts after the spellings first differ.
+  let length = shown.length;
+  while (length >= variant.length || !variant.startsWith(shown.slice(0, length).toLowerCase())) length--;
+  if (length === shown.length) return token;
+
+  const hidden = shown.slice(length);
+  return { ...token, prefix: prefix.slice(0, -hidden.length), answer: hidden.toLowerCase() + answer,
+    len: token.len + hidden.length };
+}
+
+// REQ-SPELLING-01
+function gapOptions({ prefix, answer, len }) {
+  const shown = prefix.match(/[a-z-]*$/i)[0].toLowerCase();
+  const variant = SPELLING_VARIANTS.get(shown + answer);
+  const alternate = variant?.startsWith(shown) ? variant.slice(shown.length) : '';
+  return {
+    alternate,
+    minLen: Math.min(len, alternate.length || len),
+    maxLen: Math.max(len, alternate.length),
+    allowHyphen: answer.includes('-') || alternate.includes('-')
+  };
+}
+
 // REQ-HOST-01, REQ-SITES-01
 // One rule set for the Node socket server and the request-scoped Sites Worker.
 function createGame({
@@ -166,17 +230,18 @@ function createGame({
     return selectTaskGaps(task, points);
   }
 
-  // REQ-PASSAGE-01, REQ-SCORE-02, REQ-WORD-RETRY-01
+  // REQ-PASSAGE-01, REQ-SCORE-02, REQ-WORD-RETRY-01, REQ-SPELLING-01
   function prepareRound(player) {
     const maxPoints = raceLength === 'long-distance' ? longDistanceGapCount(player.score) : 1;
     const task = player.retryQueue[0]?.index === player.passage
       ? player.retryQueue.shift().task
       : nextTask(player, maxPoints);
     player.lastText = task.text;
-    player.round = { ...task, maxPoints };
+    const tokens = task.tokens.map((token) => token.word !== undefined ? token : fitSpellingPrefix(token));
+    player.round = { ...task, tokens, gaps: tokens.filter((token) => token.answer !== undefined), maxPoints };
   }
 
-  // REQ-PASSAGE-01, REQ-SCORE-02, REQ-RACE-END-01
+  // REQ-PASSAGE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-SPELLING-01
   function sendPassage(ws, player) {
     if (!player.round) prepareRound(player);
     const { maxPoints, tokens } = player.round;
@@ -187,8 +252,9 @@ function createGame({
       maxPoints,
       tokens: tokens.map((token) => {
         if (token.word !== undefined) return token;
-        const { prefix, len, after } = token;
-        return { prefix, len, after };
+        const { prefix, after } = token;
+        const { minLen, maxLen, allowHyphen } = gapOptions(token);
+        return { prefix, len: maxLen, after, ...(minLen < maxLen && { minLen }), ...(allowHyphen && { allowHyphen }) };
       })
     });
   }
@@ -200,7 +266,7 @@ function createGame({
   const HOST_ID = 1;
   let {
     phase = 'lobby', finalScores = null, hostHash = null, roomCode = null, admitted = new Set(), players = new Map(), nextPlayerId = 2,
-    raceMode = null, raceLength = null, difficulty = null, startDeadline = null,
+    raceMode = null, raceLength = null, difficulty = null, startDeadline = null, repeatStart = false,
     raceId = 0, raceTexts = null, selectWords = null, readingTask = null
   } = saved;
   let startTimer;
@@ -231,7 +297,9 @@ function createGame({
       players: finalScores ?? (isSelect || isReading
         ? connectedPlayers().map(({ id, name }) => ({ id, name })) : scoreboard())
     };
-    if (phase === 'starting' && !isReading) {
+    if (phase === 'starting' && repeatStart) {
+      state.demo = { durationMs: 0, turnMs: YOUR_TURN_MS, examples: [] };
+    } else if (phase === 'starting' && !isReading) {
       state.demo = { durationMs: DEMO_COUNTDOWN_MS, turnMs: YOUR_TURN_MS, examples: isSelect ? selectExamples : demoExamples };
     }
     if (isReading) state.readingMinutes = readingTask.minutes;
@@ -303,8 +371,10 @@ function createGame({
     raceId++;
     finalScores = null;
     resetRoster();
+    repeatStart = phase === 'finished';
     phase = 'starting';
-    const countdownMs = mode === 'reading' ? START_COUNTDOWN_MS : DEMO_COUNTDOWN_MS + YOUR_TURN_MS;
+    const countdownMs = repeatStart ? YOUR_TURN_MS
+      : mode === 'reading' ? START_COUNTDOWN_MS : DEMO_COUNTDOWN_MS + YOUR_TURN_MS;
     startDeadline = now() + countdownMs;
     startTimer = setTimeout(beginRace, countdownMs);
     broadcastState();
@@ -315,6 +385,7 @@ function createGame({
     const startedAt = startDeadline;
     startTimer = undefined;
     startDeadline = null;
+    repeatStart = false;
     phase = 'running';
     for (const player of players.values()) sendRound(player.ws, player, startedAt);
     broadcastState();
@@ -465,6 +536,7 @@ function createGame({
     clearTimeout(startTimer);
     startTimer = undefined;
     startDeadline = null;
+    repeatStart = false;
     phase = 'lobby';
     finalScores = null;
     raceMode = null;
@@ -631,18 +703,24 @@ function createGame({
       return;
     }
 
-    // REQ-PASSAGE-02, REQ-WORD-RETRY-01
+    // REQ-PASSAGE-02, REQ-WORD-RETRY-01, REQ-SPELLING-01
     if (msg.type === 'submit' && !player.nextAt) {
       const { gaps, retry, word, meaning } = player.round;
       if (!Array.isArray(msg.answers) || msg.answers.length !== gaps.length) return;
-      if (!gaps.every((gap, i) => typeof msg.answers[i] === 'string'
-        && /^[a-z]*$/i.test(msg.answers[i]) && msg.answers[i].length <= gap.len)) return;
+      const options = gaps.map(gapOptions);
+      if (!options.every(({ maxLen, allowHyphen }, i) => {
+        const disallowed = allowHyphen ? /[^a-z-]/i : /[^a-z]/i;
+        const typed = msg.answers[i];
+        return typeof typed === 'string' && typed.length <= maxLen && !disallowed.test(typed);
+      })) return;
 
-      // REQ-SCORE-01
-      const results = gaps.map(({ answer }, i) => ({
-        answer,
-        correct: msg.answers[i].toLowerCase() === answer
-      }));
+      // REQ-SCORE-01, REQ-SPELLING-01
+      const results = gaps.map(({ answer }, i) => {
+        const typed = msg.answers[i].toLowerCase();
+        const { alternate } = options[i];
+        const correct = typed === answer || (alternate !== '' && typed === alternate);
+        return { answer: correct ? typed : answer, correct };
+      });
       const correctCount = results.filter((result) => result.correct).length;
       // REQ-REVIEW-01
       const errorCount = results.length - correctCount;
@@ -714,9 +792,9 @@ function createGame({
     return changed;
   }
 
-  // REQ-SITES-01, REQ-SESSION-01, REQ-INVITE-01
+  // REQ-SITES-01, REQ-SESSION-01, REQ-INVITE-01, REQ-RACE-END-01, REQ-START-01
   function snapshot() {
-    return { phase, finalScores, hostHash, roomCode, admitted, players, nextPlayerId, raceMode, raceLength, difficulty,
+    return { phase, finalScores, hostHash, roomCode, admitted, players, nextPlayerId, raceMode, raceLength, difficulty, repeatStart,
       startDeadline, raceId, raceTexts, selectWords, readingTask };
   }
 
