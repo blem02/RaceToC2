@@ -500,7 +500,7 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   gap: 0.625rem;
 }
 
-#lobbyOptions {
+a.race-action {
   box-sizing: border-box;
   width: 2.75rem;
   height: 2.75rem;
@@ -509,21 +509,21 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   border-radius: 0.5rem;
 }
 
-#lobbyOptions:focus-visible {
+a.race-action:focus-visible {
   outline: 3px dashed var(--plum);
   outline-offset: 4px;
 }
 
 #main:has(#raceBoard[data-replaying]) #finalRaceActions { display: none; }
 
-#finalRaceActions button, #lobbyOptions:not([hidden]) {
+#finalRaceActions button, a.race-action:not([hidden]) {
   display: grid;
   place-items: center;
   min-width: 2.75rem;
   padding: 0;
 }
 
-#finalRaceActions svg, #lobbyOptions svg {
+#finalRaceActions svg, a.race-action svg {
   width: 1.65rem;
   height: 1.65rem;
   fill: none;
@@ -533,12 +533,12 @@ button:where(:not(.choice, #joinBtn, #submitBtn)):focus-visible {
   stroke-linejoin: round;
 }
 
-button.race-action:enabled, #lobbyOptions {
+button.race-action:enabled, a.race-action {
   background: #fffdfa;
   box-shadow: 2px 2px var(--plum);
 }
 
-button.race-action:hover:enabled, #lobbyOptions:hover { background: var(--pink); }
+button.race-action:hover:enabled, a.race-action:hover { background: var(--pink); }
 #finalRaceError { color: var(--rose-ink); text-align: end; }
 
 #endRaceDialog {
@@ -1131,7 +1131,7 @@ button.race-action:hover:enabled, #lobbyOptions:hover { background: var(--pink);
 
 #siteInviteForm { margin-top: 1rem; }
 #siteInviteCode { max-width: 100%; text-transform: uppercase; }
-.site-game-home { display: block; width: fit-content; margin: 1rem 0; }
+.site-game-home { margin: 1rem 0 1rem auto; }
 #siteRoomMenu:not(.hidden) + .site-game-home { display: none; }
 
 #listenExercise { text-align: center; }

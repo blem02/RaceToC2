@@ -155,7 +155,7 @@
           <legend class="join-label">Paint color</legend>
           <div class="paint-swatches">
             <label data-paint="pink" title="Blush pink">
-              <input type="radio" name="paint" value="pink" aria-label="Blush pink" checked>
+              <input type="radio" name="paint" value="pink" aria-label="Blush pink">
               <span aria-hidden="true">✓</span>
             </label>
             <label data-paint="blue" title="Sky blue">
@@ -456,10 +456,17 @@ $('vehiclePreview').onclick = (event) => {
 };
 
 // REQ-VEHICLE-01
-$('vehiclePaint').onchange = (event) => {
-  $('vehiclePreview').dataset.paint = event.target.value;
-  $('paintName').textContent = event.target.getAttribute('aria-label');
-};
+function showPaint(swatch) {
+  $('vehiclePreview').dataset.paint = swatch.value;
+  $('paintName').textContent = swatch.getAttribute('aria-label');
+}
+
+// REQ-VEHICLE-01
+const swatches = $('vehiclePaint').elements;
+const initialPaint = swatches[Math.floor(Math.random() * swatches.length)];
+initialPaint.checked = true;
+showPaint(initialPaint);
+$('vehiclePaint').onchange = (event) => showPaint(event.target);
 
 // REQ-JOIN-01, REQ-START-01
 function showLoadingLabel(element, label) {

@@ -79,6 +79,11 @@ test('Sites builds independently and preserves one host and timed progress acros
   assert.match(html, /id="hostInvite"/);
   assert.match(html, / or <a id="copyInvite"[^>]*><span[^>]*>copy link<\/span><svg/);
   assert.match(html, /<a id="lobbyOptions"[^>]+aria-label="Game options"[^>]+hidden>/);
+  // REQ-SITES-ROOMS-01
+  const gear = html.match(/<a id="lobbyOptions"[^>]*>(<svg.*?<\/svg>)<\/a>/)[1];
+  const characterLink = html.match(/<a class="race-action site-game-home" href="\/" aria-label="Game options"[^>]*>(.*?)<\/a>/);
+  assert.equal(characterLink[1], gear);
+  assert.doesNotMatch(html, /Back to game options/i);
   assert.match(html, /function gameStorage\(\) \{\s+return sitePlayerStorage\(\);/);
   assert.match(html, /if \(!room \|\| room === 'legacy'\) return localStorage;/);
   assert.equal((await worker.fetch(new Request(origin + '/tasks/b2/select.json'), { DB })).status, 404);

@@ -129,6 +129,12 @@ function loadGameView(elements, browserGlobals = {}) {
     children: ['raceMode', 'selectMode', 'readingMode', 'listenMode'].map(id => elements[id] ??= {}),
     style: { setProperty() {} }
   };
+  // REQ-VEHICLE-01
+  elements.vehiclePreview ??= { dataset: {} };
+  elements.vehiclePaint ??= {
+    elements: Array.from(html.matchAll(/name="paint" value="([^"]+)" aria-label="([^"]+)"/g),
+      ([, value, label]) => ({ value, getAttribute: () => label }))
+  };
   elements.nextMode ??= { setAttribute() {} };
   // Run the served script with just the DOM methods needed by the tested controls.
   const stubBoard = elements.board?.insertBefore ? '' : 'renderRaceBoard = (...args) => globalThis.onBoardRender?.(...args);';
@@ -143,6 +149,19 @@ function loadGameView(elements, browserGlobals = {}) {
     }
   });
 }
+
+// REQ-CI-01, REQ-VEHICLE-01
+test('each paint can start checked with its matching vehicle preview and name', () => {
+  for (let index = 0; index < 6; index++) {
+    const elements = {};
+    loadGameView(elements, { Math: Object.assign(Object.create(Math), { random: () => index / 6 }) });
+    const paints = elements.vehiclePaint.elements;
+    assert.equal(paints.length, 6);
+    assert.deepEqual(paints.filter(paint => paint.checked), [paints[index]]);
+    assert.equal(elements.vehiclePreview.dataset.paint, paints[index].value);
+    assert.equal(elements.paintName.textContent, paints[index].getAttribute('aria-label'));
+  }
+});
 
 // REQ-CI-01, REQ-JOIN-01, REQ-SESSION-01, REQ-VEHICLE-01
 test('the join form suggests editable names, switches vehicles on the preview, and submits both choices', () => {

@@ -147,6 +147,9 @@ function listeningView({ blocked = false } = {}) {
     setAttribute(name, value) { this[name] = value; }, focus() { this.focused = true; },
     reset() {}, replaceChildren(...children) { this.children = children; this.text = ''; }, removeAttribute() {} });
   const $ = (id) => elements[id] ??= node();
+  // REQ-VEHICLE-01
+  $('vehiclePreview').dataset = {};
+  $('vehiclePaint').elements = [{ value: 'pink', getAttribute: () => 'Blush pink' }];
   const sent = [], audios = [], intervals = new Map();
   let time = 0, intervalId = 0;
   const script = readFileSync(join(__dirname, '../game/index.html'), 'utf8').match(/<script>([\s\S]+?)<\/script>/)[1];
