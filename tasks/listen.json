@@ -1,0 +1,25 @@
+{
+  "voice": "Abigail - Educational and Friendly",
+  "voiceId": "7jQ3jNk3Fcw65sWUmzun",
+  "model": "eleven_v4",
+  "tasks": [
+    {
+      "id": "sentence-1",
+      "sentence": "The library will close early tomorrow.",
+      "audio": "/assets/listen/sentence-1.mp3",
+      "generationId": "JwoJ9STNjB8l9byqhANo"
+    },
+    {
+      "id": "sentence-2",
+      "sentence": "Please bring your notes to the next meeting.",
+      "audio": "/assets/listen/sentence-2.mp3",
+      "generationId": "tPlXm52y0ug7xQWhWGNH"
+    },
+    {
+      "id": "sentence-3",
+      "sentence": "The students discussed the results of their experiment.",
+      "audio": "/assets/listen/sentence-3.mp3",
+      "generationId": "fPpWPADGOeT1PUTGAkeL"
+    }
+  ]
+}

@@ -10,10 +10,11 @@ const { loadReadingTask, gradeReadingStep } = require('./interactive-reading');
 
 // REQ-HOST-01
 const PORT = process.env.PORT || 3000;
-// REQ-UI-PREVIEW-01
+// REQ-UI-PREVIEW-01, REQ-LISTEN-01
 const gameAssets = new Map([
   ['/assets/game.css', 'text/css; charset=utf-8'],
   ['/assets/reading-spiral.png', 'image/png'],
+  ...[1, 2, 3].map((id) => [`/assets/listen/sentence-${id}.mp3`, 'audio/mpeg']),
 ]);
 // ---------------------------------------------------------------
 // HTTP + WebSocket

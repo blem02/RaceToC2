@@ -247,4 +247,50 @@ test('Sites builds independently and preserves one host and timed progress acros
   await worker.fetch(new Request(origin), { DB });
   assert.equal(rooms.has(unattended.code), false, 'An unused lobby with no leave request expires when its connection is lost');
 
+  // REQ-LISTEN-01, REQ-CI-01: use the built Worker and real persisted snapshots.
+  const listenRoom = await allocate();
+  await post('d', 'listen-host', { ...create, sessionId: listenRoom.sessionId }, listenRoom.endpoint);
+  const [listenStart] = await post('d', 'listen-host', { type: 'start', mode: 'listen' }, listenRoom.endpoint);
+  assert.equal(listenStart.phase, 'starting');
+  assert.equal(listenStart.startsInMs, 5000);
+  now += 5000;
+  const listenTasks = require('../tasks/listen.json').tasks;
+  const [firstSentence] = await post('d', 'listen-host', undefined, listenRoom.endpoint);
+  assert.equal(firstSentence.type, 'listen-task');
+  assert.equal(firstSentence.sentence, undefined);
+  assert.equal(firstSentence.plays, 0);
+  const listenAction = (type, index, fields = {}) => post('d', 'listen-host',
+    { type, raceId: listenStart.raceId, index, ...fields }, listenRoom.endpoint);
+  await listenAction('listen-start', 0);
+  await listenAction('listen-replay', 0);
+  await listenAction('listen-replay', 0);
+  await listenAction('listen-replay', 0);
+  now += 20000;
+  const [restoredSentence] = await post('d', 'listen-return', { type: 'join', name: 'Listener',
+    sessionId: listenRoom.sessionId, automatic: true }, listenRoom.endpoint);
+  assert.equal(restoredSentence.plays, 3);
+  assert.equal(restoredSentence.timeMs, 40000);
+  // Continue with the new tab identity so the old connection cannot submit.
+  const answerListen = (type, index, fields = {}) => post('d', 'listen-return',
+    { type, raceId: listenStart.raceId, index, ...fields }, listenRoom.endpoint);
+  await answerListen('listen-answer', 0, { answer: listenTasks[0].sentence });
+  await answerListen('listen-next', 0);
+  await answerListen('listen-start', 1);
+  now += 60000;
+  const [expiredSentence] = await post('d', 'listen-return', undefined, listenRoom.endpoint);
+  assert.equal(expiredSentence.feedback.outcome, 'timeout');
+  assert.equal(expiredSentence.feedback.sentence, listenTasks[1].sentence);
+  await answerListen('listen-next', 1);
+  await answerListen('listen-start', 2);
+  await answerListen('listen-answer', 2, { answer: listenTasks[2].sentence });
+  const [listenFinal] = await answerListen('listen-next', 2);
+  assert.equal(listenFinal.phase, 'finished');
+  assert.equal(listenFinal.players[0].score, 2);
+  for (const { audio } of listenTasks) {
+    const audioResponse = await worker.fetch(new Request(origin + audio), { DB });
+    assert.equal(audioResponse.headers.get('content-type'), 'audio/mpeg');
+    assert.deepEqual(Buffer.from(await audioResponse.arrayBuffer()), readFileSync(join(dir, audio)));
+  }
+  assert.equal((await worker.fetch(new Request(origin + '/tasks/listen.json'), { DB })).status, 404);
+
 });

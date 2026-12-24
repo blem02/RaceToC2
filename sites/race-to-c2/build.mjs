@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = existsSync(join(here, 'game/index.html')) ? here : resolve(here, '../..');
 const shared = ['game/index.html', 'game/engine.js', 'game/reading-bank.js',
-  'assets/game.css', 'assets/reading-spiral.png', 'tasks'];
+  'assets/game.css', 'assets/reading-spiral.png', 'assets/listen', 'tasks'];
 
 // Stage a self-contained Sites checkout without the npm host file or the parent Git repository.
 if (process.argv[2] === '--stage') {
@@ -42,7 +42,10 @@ const page = text('game/index.html')
   .replace('\nresumeLastPlayer();\n</script>',
     '\n$("siteJoinAnother").onclick = toggleSiteInviteForm;\n$("lobbyOptions").onclick = leaveForGameOptions;\ninitializeSiteRooms();\n</script>');
 if (!page.includes('new SiteConnection();')) throw new Error('Missing Sites connection');
-const banks = { 'demo.json': JSON.parse(text('tasks/demo.json')) };
+const banks = { 'demo.json': JSON.parse(text('tasks/demo.json')), 'listen.json': JSON.parse(text('tasks/listen.json')) };
+// REQ-LISTEN-01, REQ-SITES-01
+const listeningAudio = Object.fromEntries(banks['listen.json'].tasks.map(({ audio }) =>
+  [audio, readFileSync(join(root, audio.slice(1)), 'base64')]));
 for (const level of ['b1', 'b2', 'c1', 'c2']) {
   for (const file of readdirSync(join(root, 'tasks', level))) {
     if (file.endsWith('.json')) banks[level + '/' + file] = JSON.parse(text('tasks/' + level + '/' + file));
@@ -62,6 +65,7 @@ const output = [
   '// REQ-SITES-01',
   commonJS('game/engine.js', 'createGame'),
   commonJS('game/reading-bank.js', 'parseReadingTask, gradeReadingStep'),
+  'const listeningAudio = ' + JSON.stringify(listeningAudio) + ';',
   'const banks = ' + JSON.stringify(banks) + ';',
   'const page = ' + JSON.stringify(page) + ';',
   'const style = ' + JSON.stringify(text('assets/game.css')) + ';',

@@ -57,8 +57,6 @@
     }
     #main:not(.hidden, .join-immediate) { animation: lobby-fade-in 560ms ease-out 720ms backwards; }
     #modeStep .choice { animation: mode-rise-in 500ms cubic-bezier(0.22, 1, 0.36, 1) 850ms backwards; }
-    #modeStep .choice + .choice { animation-delay: 1000ms; }
-    #modeStep .choice:nth-child(3) { animation-delay: 1150ms; }
     @keyframes lobby-fade-in {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -107,7 +105,7 @@
 <header id="title" class="game-header">
   <div>
     <h1>RaceToC2</h1>
-    <p>English reading and word games</p>
+    <p>English reading, listening and word games</p>
   </div>
   <span class="logo-glass">
     <img src="/assets/reading-spiral.png" alt="" width="1254" height="1254">
@@ -235,10 +233,16 @@
     <div>
       <section id="modeStep" aria-labelledby="modeHeading">
         <h2 id="modeHeading">Choose a game mode</h2>
-        <div class="choices">
-          <button id="raceMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Read and Complete</button>
-          <button id="selectMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Select</button>
-          <button id="readingMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Interactive Reading</button>
+        <div class="mode-picker">
+          <div id="modeChoices" class="choices" aria-live="polite" aria-atomic="true">
+            <button id="raceMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Read and Complete</button>
+            <button id="selectMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Select</button>
+            <button id="readingMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false">Interactive Reading</button>
+            <button id="listenMode" class="choice" type="button" aria-controls="lengthStep" aria-expanded="false" hidden>Listen and Repeat</button>
+          </div>
+          <button id="nextMode" type="button" aria-label="Show Listen and Repeat" aria-controls="modeChoices">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>
+          </button>
         </div>
       </section>
       <form id="lengthStep" class="hidden" aria-labelledby="lengthHeading">
@@ -294,6 +298,24 @@
     <p id="selectFeedback" role="status" hidden></p>
     <button id="selectContinue" type="button" aria-describedby="selectFeedback" hidden>Continue</button>
     <p id="selectWaiting" role="status" hidden>Waiting for the other racers to finish.</p>
+  </section>
+  <section id="listenExercise" aria-labelledby="listenTitle" hidden>
+    <div class="select-round-meta"><p id="listenProgress"></p><p id="listenTimer" role="timer"></p></div>
+    <h2 id="listenTitle">Listen and Repeat</h2>
+    <p>Type the sentence exactly, including capital letters. The final period is optional.</p>
+    <button id="listenPlay" type="button" aria-label="Repeat audio" aria-describedby="listenPlaybackStatus">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4 5 9H2v6h3l6 5Z"/><path d="M15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16"/></svg>
+    </button>
+    <p id="listenPlaybackStatus" role="status"></p>
+    <form id="listenForm">
+      <label for="listenAnswer">What did you hear?</label>
+      <textarea id="listenAnswer" rows="3" maxlength="1000" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" disabled></textarea>
+      <div id="listenAnswerReview" role="group" aria-label="Your answer" hidden></div>
+      <button id="listenSubmit" type="submit" disabled>Submit answer</button>
+    </form>
+    <div id="listenFeedback" role="status" hidden></div>
+    <button id="listenContinue" type="button" hidden>Continue</button>
+    <p id="listenWaiting" role="status" hidden>Waiting for the other racers to finish.</p>
   </section>
   <section id="readingExercise" aria-labelledby="readingTitle" hidden>
     <div id="readingQuestion">
@@ -363,6 +385,8 @@ let chosenMode = null;
 let selectRound, selectTimer, selectReplayTimer, selectReplayRaceId;
 // REQ-READING-PLAY-01
 let readingStep, readingTimer;
+// REQ-LISTEN-01
+let listenRound, listenAudio, listenTimer;
 // REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01
 const selectOutcomes = {
   correct: { symbol: '✓', label: 'Correct' },
@@ -540,7 +564,7 @@ function resumeLastPlayer() {
   connectPlayer({ name, vehicle, paint, resumeKey }, true);
 }
 
-// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-INVITE-01
+// REQ-SESSION-01, REQ-VEHICLE-01, REQ-HOST-01, REQ-JOIN-01, REQ-START-01, REQ-DEMO-01, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-INVITE-01, REQ-LISTEN-01
 function connectPlayer({ name, vehicle, paint, resumeKey, role, code }, resuming) {
   const fields = $('joinFields');
   const button = $('joinBtn');
@@ -605,6 +629,10 @@ function connectPlayer({ name, vehicle, paint, resumeKey, role, code }, resuming
         clearInterval(selectTimer);
         clearInterval(readingTimer);
         readingStep = undefined;
+        stopListenAudio();
+        if (listenRound) {
+          $('listenPlay').disabled = $('listenSubmit').disabled = $('listenContinue').disabled = true;
+        }
         setSelectAnswersDisabled(true);
         $('selectContinue').disabled = true;
         $('readingContinue').disabled = true;
@@ -629,7 +657,7 @@ function connectPlayer({ name, vehicle, paint, resumeKey, role, code }, resuming
       connection.close();
       return;
     }
-    if (!joined && ['state', 'passage', 'select-word', 'reading-step'].includes(message.type)) {
+    if (!joined && ['state', 'passage', 'select-word', 'reading-step', 'listen-task'].includes(message.type)) {
       joined = true;
       clearTimeout(timeout);
       try {
@@ -640,7 +668,7 @@ function connectPlayer({ name, vehicle, paint, resumeKey, role, code }, resuming
       } catch {
         // A storage change must not interrupt an accepted join.
       }
-      revealGame(resuming || message.type === 'select-word' || message.type === 'reading-step' || message.phase === 'starting');
+      revealGame(resuming || message.type === 'select-word' || message.type === 'reading-step' || message.type === 'listen-task' || message.phase === 'starting');
     }
     handle(message);
   };
@@ -694,20 +722,51 @@ function resetRaceChoices() {
   $('difficultyStep').classList.add('hidden');
 }
 
-// REQ-SETUP-01, REQ-LOBBY-HOST-01, REQ-READING-TASK-01
+// REQ-SETUP-01
+const MODES_PER_PAGE = 3;
+let modePage = 0;
+
+// REQ-SETUP-01
+function updateModePicker(page = 0) {
+  const picker = $('modeChoices');
+  const buttons = Array.from(picker.children);
+  const pageCount = Math.ceil(buttons.length / MODES_PER_PAGE);
+  modePage = page % pageCount;
+  const start = modePage * MODES_PER_PAGE;
+  buttons.forEach((button, index) => {
+    button.hidden = index < start || index >= start + MODES_PER_PAGE;
+  });
+  picker.style.setProperty('--segments', Math.min(MODES_PER_PAGE, buttons.length - start));
+  const nextStart = ((modePage + 1) % pageCount) * MODES_PER_PAGE;
+  const labels = buttons.slice(nextStart, nextStart + MODES_PER_PAGE).map(button => button.textContent);
+  $('nextMode').setAttribute('aria-label', 'Show ' + labels.join(', '));
+}
+
+// REQ-SETUP-01, REQ-LOBBY-HOST-01, REQ-READING-TASK-01, REQ-LISTEN-01
 function chooseMode(mode) {
   const form = $('lengthStep');
   if ($('setup').classList.contains('hidden') || chosenMode === mode) return;
   const isReading = mode === 'reading';
-  if (chosenMode === null || chosenMode === 'reading' || isReading) resetRaceChoices();
+  const isListen = mode === 'listen';
+  if (chosenMode === null || chosenMode === 'reading' || chosenMode === 'listen' || isReading || isListen) resetRaceChoices();
   chosenMode = mode;
+
   $('raceMode').setAttribute('aria-expanded', String(mode === 'race'));
   $('selectMode').setAttribute('aria-expanded', String(mode === 'select'));
   $('readingMode').setAttribute('aria-expanded', String(isReading));
-  $('raceLengthStep').classList.toggle('hidden', isReading);
-  $('raceLengthFields').disabled = isReading;
+  $('listenMode').setAttribute('aria-expanded', String(isListen));
+  $('raceLengthStep').classList.toggle('hidden', isReading || isListen);
+  $('raceLengthFields').disabled = isReading || isListen;
   $('difficultyChoices').classList.toggle('reading-levels', isReading);
-  for (const input of $('difficultyChoices').querySelectorAll?.('.added-level input') ?? []) input.disabled = isReading;
+  for (const input of $('difficultyChoices').querySelectorAll?.('input') ?? []) input.disabled = isListen;
+  for (const input of $('difficultyChoices').querySelectorAll?.('.added-level input') ?? []) input.disabled = isReading || isListen;
+  if (isListen) {
+    form.setAttribute('aria-labelledby', 'modeHeading');
+    form.classList.remove('hidden');
+    $('startRace').hidden = false;
+    $('startRace').focus();
+    return;
+  }
   const heading = isReading ? 'difficultyHeading' : 'lengthHeading';
   form.setAttribute('aria-labelledby', heading);
   form.classList.remove('hidden');
@@ -719,6 +778,13 @@ function chooseMode(mode) {
 $('raceMode').onclick = () => chooseMode('race');
 $('selectMode').onclick = () => chooseMode('select');
 $('readingMode').onclick = () => chooseMode('reading');
+// REQ-LISTEN-01
+$('listenMode').onclick = () => chooseMode('listen');
+
+// REQ-SETUP-01, REQ-LOBBY-HOST-01
+$('nextMode').onclick = () => {
+  updateModePicker(modePage + 1);
+};
 
 // REQ-SETUP-01
 $('lengthChoices').onchange = () => {
@@ -733,7 +799,7 @@ $('difficultyStep').onchange = (event) => {
     || !form.matches(':valid');
 };
 
-// REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-READING-TASK-01
+// REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-READING-TASK-01, REQ-LISTEN-01
 $('lengthStep').onsubmit = (event) => {
   event.preventDefault();
   const start = $('startRace');
@@ -745,8 +811,8 @@ $('lengthStep').onsubmit = (event) => {
   const setup = new FormData(event.currentTarget);
   showStartingRace();
   ws.send(JSON.stringify({
-    type: 'start', mode: chosenMode, length: chosenMode === 'reading' ? null : setup.get('length'),
-    difficulty: setup.get('difficulty')
+    type: 'start', mode: chosenMode, length: ['reading', 'listen'].includes(chosenMode) ? null : setup.get('length'),
+    difficulty: chosenMode === 'listen' ? null : setup.get('difficulty')
   }));
 };
 
@@ -910,7 +976,7 @@ function showYourTurn() {
   $('yourTurn').hidden = false;
 }
 
-// REQ-START-01, REQ-RACE-END-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+// REQ-START-01, REQ-RACE-END-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-SCORE-01, REQ-SCORE-02, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-LISTEN-01
 function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, readingMinutes, demo: introduction }) {
   // The server holds the first exercise through the entire turn cue, including for late arrivals.
   const countdownMs = startsInMs - (introduction?.turnMs ?? 0);
@@ -921,7 +987,10 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
   if (briefing.classList.contains('hidden')) {
     const title = $('raceBriefingTitle');
     const isSelect = mode === 'select';
-    if (mode === 'reading') {
+    if (mode === 'listen') {
+      title.textContent = 'Listen and Repeat · 3 tasks';
+      $('raceBriefingRules').textContent = 'Type each sentence exactly, including capital letters and punctuation. You have one minute and two replays per sentence. A correct answer earns one point. Press Continue after the feedback. The highest score wins.';
+    } else if (mode === 'reading') {
       title.textContent = `Interactive Reading · ${difficulty}`;
       $('raceBriefingRules').textContent = `Answer six questions on one passage in ${readingMinutes} minutes. Each correct word or answer earns a point. Review your feedback before continuing. The highest score wins.`;
     } else {
@@ -1003,7 +1072,7 @@ function restoreStartControls() {
   start.textContent = 'Start race';
 }
 
-// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01
+// REQ-RACE-END-01, REQ-SETUP-01, REQ-START-01, REQ-REVIEW-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-LISTEN-01
 function resetRaceView() {
   hideRaceBriefing();
   clearInterval(reviewTimer);
@@ -1022,16 +1091,21 @@ function resetRaceView() {
   clearInterval(readingTimer);
   readingStep = undefined;
   $('readingExercise').hidden = true;
+  stopListenAudio();
+  listenRound = undefined;
+  $('listenExercise').hidden = true;
   $('raceBoard').removeAttribute('data-replaying');
   $('replayProgress').hidden = true;
   $('replayLegend').hidden = true;
   restoreStartControls();
   resetRaceChoices();
   chosenMode = null;
+  updateModePicker();
   $('lengthStep').classList.add('hidden');
   $('raceMode').setAttribute('aria-expanded', 'false');
   $('selectMode').setAttribute('aria-expanded', 'false');
   $('readingMode').setAttribute('aria-expanded', 'false');
+  $('listenMode').setAttribute('aria-expanded', 'false');
   $('banner').classList.remove('hidden');
   $('endRace').disabled = false;
   $('raceHome').disabled = $('repeatRace').disabled = false;
@@ -1044,10 +1118,10 @@ function syncRaceView(raceId) {
   activeRaceId = raceId;
 }
 
-// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01
+// REQ-HOST-01, REQ-PASSAGE-02, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-RACE-END-01, REQ-LISTEN-01
 function handle(m) {
   // A polling client can receive the first exercise after missing the short Repeat cue.
-  if (m.type === 'passage' || m.type === 'select-word' || m.type === 'reading-step') syncRaceView(m.raceId);
+  if (m.type === 'passage' || m.type === 'select-word' || m.type === 'reading-step' || m.type === 'listen-task') syncRaceView(m.raceId);
   if (m.type === 'state') renderState(m);
   if (m.type === 'start-error') {
     restoreStartControls();
@@ -1074,6 +1148,27 @@ function handle(m) {
     selectRound = undefined;
     $('selectContinue').hidden = true;
     $('selectWaiting').hidden = false;
+  }
+  if (m.type === 'listen-task') renderListenTask(m);
+  if (listenRound && m.raceId === listenRound.raceId && m.index === listenRound.index) {
+    if (m.type === 'listen-started') {
+      listenRound.plays = m.plays;
+      listenRound.pending = false;
+      startListenTimer(m.timeMs);
+      $('listenAnswer').disabled = $('listenSubmit').disabled = false;
+      $('listenAnswer').focus();
+      updateListenPlayback();
+    }
+    if (m.type === 'listen-playback') {
+      listenRound.plays = m.plays;
+      playListenAudio(false);
+    }
+    if (m.type === 'listen-result') renderListenFeedback(m);
+  }
+  if (m.type === 'listen-waiting' && m.raceId === listenRound?.raceId) {
+    stopListenAudio();
+    $('listenContinue').hidden = true;
+    $('listenWaiting').hidden = false;
   }
   if (m.type === 'reading-step') renderReadingStep(m);
   if (m.type === 'reading-result' && readingStep && m.raceId === readingStep.raceId && m.index === readingStep.index) {
@@ -1103,11 +1198,11 @@ function setRacePosition(course, score, target) {
   course.style.setProperty('--car-position', `${position}%`);
 }
 
-// REQ-BOARD-01, REQ-VEHICLE-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
+// REQ-BOARD-01, REQ-VEHICLE-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-LISTEN-01
 function renderRaceBoard({ mode, phase, players, playerId, target }, replaying = false) {
   const board = $('board');
   const isSelect = mode === 'select';
-  const showScores = isSelect || mode === 'reading';
+  const showScores = isSelect || mode === 'reading' || mode === 'listen';
   const hasTarget = phase !== 'lobby';
   const showAllLanes = phase === 'lobby' || phase === 'finished';
   const tileCount = hasTarget ? target + 1 : 1;
@@ -1149,7 +1244,7 @@ function renderRaceBoard({ mode, phase, players, playerId, target }, replaying =
   for (const lane of lanes.values()) lane.remove();
 }
 
-// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01
+// REQ-BOARD-01, REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-SCORE-01, REQ-SCORE-02, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01, REQ-LISTEN-01
 function renderState(s) {
   const returningToLobby = s.phase === 'lobby' && activeRaceId !== null;
   const raceId = s.raceId ?? null;
@@ -1171,7 +1266,8 @@ function renderState(s) {
   if (!canEnd && endDialog.open) endDialog.close();
   const isSelect = s.mode === 'select';
   const isReading = s.mode === 'reading';
-  $('raceBoard').hidden = (isSelect || isReading) && !finished;
+  const isListen = s.mode === 'listen';
+  $('raceBoard').hidden = (isSelect || isReading || isListen) && !finished;
   // The tutorial and live rounds share the same lanes. Only redraw when board data changes.
   const liveRace = s.mode === 'race' && (s.phase === 'starting' || s.phase === 'running');
   const boardKey = liveRace ? JSON.stringify([s.raceId, s.playerId, s.target, s.players]) : null;
@@ -1204,6 +1300,13 @@ function renderState(s) {
       renderSelectFinal(s);
       return;
     }
+    if (isListen) {
+      stopListenAudio();
+      listenRound = undefined;
+      $('listenExercise').hidden = true;
+      renderReadingFinal(s);
+      return;
+    }
     if (isReading) {
       renderReadingFinal(s);
       return;
@@ -1215,9 +1318,232 @@ function renderState(s) {
     renderWordReview(s.missedWords);
     return;
   }
-  if (isReading) banner.textContent = `Interactive Reading · ${s.difficulty}`;
+  if (isListen) banner.textContent = 'Listen and Repeat';
+  else if (isReading) banner.textContent = `Interactive Reading · ${s.difficulty}`;
   else if (isSelect) banner.textContent = `Select · ${s.lengthLabel} · ${s.difficulty}`;
 }
+
+// REQ-LISTEN-01
+function stopListenAudio() {
+  clearInterval(listenTimer);
+  if (listenAudio) { listenAudio.onended = null; listenAudio.pause(); }
+  if (listenRound) listenRound.playing = false;
+}
+
+// REQ-LISTEN-01
+function updateListenPlayback() {
+  const remaining = Math.max(0, 3 - listenRound.plays);
+  $('listenPlay').disabled = Boolean(listenRound.feedback || listenRound.playing || listenRound.pending || remaining === 0);
+  $('listenPlay').setAttribute('aria-label', listenRound.plays ? 'Repeat audio' : 'Play audio');
+  $('listenPlaybackStatus').textContent = listenRound.playing ? 'Playing…'
+    : !listenRound.plays ? 'Press the audio button to start.'
+    : `${remaining} ${remaining === 1 ? 'replay' : 'replays'} remaining`;
+}
+
+// REQ-LISTEN-01
+function startListenTimer(timeMs) {
+  clearInterval(listenTimer);
+  const deadline = performance.now() + timeMs;
+  const update = () => {
+    const seconds = Math.ceil(Math.max(0, deadline - performance.now()) / 1000);
+    $('listenTimer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    if (!seconds) {
+      clearInterval(listenTimer);
+      $('listenAnswer').disabled = $('listenSubmit').disabled = $('listenPlay').disabled = true;
+      listenAudio?.pause();
+    }
+  };
+  listenTimer = setInterval(update, 100);
+  update();
+}
+
+// REQ-LISTEN-01
+async function playListenAudio(initial) {
+  const round = listenRound;
+  round.pending = false;
+  round.playing = true;
+  updateListenPlayback();
+  listenAudio.currentTime = 0;
+  try {
+    await listenAudio.play();
+    if (listenRound !== round || round.feedback) return;
+    if (initial) {
+      round.pending = true;
+      ws.send(JSON.stringify({ type: 'listen-start', raceId: round.raceId, index: round.index }));
+    }
+  } catch {
+    if (listenRound !== round) return;
+    round.playing = false;
+    updateListenPlayback();
+    $('listenPlaybackStatus').textContent = initial ? 'Press the audio button to start.' : 'Audio could not play. Check your connection.';
+  }
+}
+
+// REQ-LISTEN-01, REQ-SESSION-01
+function renderListenTask(task) {
+  hideRaceBriefing();
+  $('setup').classList.add('hidden');
+  const same = listenRound?.raceId === task.raceId && listenRound?.index === task.index;
+  if (same) {
+    listenRound.plays = task.plays;
+    if (task.feedback && !listenRound.feedback) renderListenFeedback(task.feedback);
+    if (task.waiting) {
+      $('listenContinue').hidden = true;
+      $('listenWaiting').hidden = false;
+    }
+    return;
+  }
+  stopListenAudio();
+  listenRound = task;
+  listenAudio = new Audio(task.audio);
+  listenAudio.preload = 'auto';
+  listenAudio.onended = () => {
+    if (listenRound !== task) return;
+    task.playing = false;
+    updateListenPlayback();
+  };
+  $('listenExercise').hidden = false;
+  $('listenProgress').textContent = `Task ${task.index + 1} of ${task.total}`;
+  $('listenTimer').textContent = '1:00';
+  $('listenAnswer').value = task.feedback?.answer ?? '';
+  $('listenAnswer').hidden = false;
+  $('listenAnswerReview').hidden = true;
+  $('listenAnswerReview').replaceChildren();
+  $('listenSubmit').hidden = false;
+  $('listenAnswer').disabled = $('listenSubmit').disabled = !task.plays;
+  $('listenFeedback').hidden = $('listenContinue').hidden = true;
+  $('listenWaiting').hidden = !task.waiting;
+  updateListenPlayback();
+  if (task.feedback) renderListenFeedback(task.feedback);
+  else if (!task.plays) playListenAudio(true);
+  else startListenTimer(task.timeMs);
+  if (task.waiting) $('listenContinue').hidden = true;
+  if (task.plays && !task.feedback) $('listenAnswer').focus();
+}
+
+// REQ-LISTEN-01, REQ-REVIEW-01
+// Align both versions once, keeping the player's original punctuation and spacing.
+function listeningCorrections(sentence, answer) {
+  const tokens = /[\p{L}\p{M}\p{N}]+|./gsu;
+  const expected = sentence.match(tokens) ?? [];
+  const typed = answer.match(tokens) ?? [];
+  const costs = Array.from({ length: expected.length + 1 }, () => Array(typed.length + 1).fill(0));
+  for (let i = 0; i <= expected.length; i++) costs[i][0] = i;
+  for (let j = 0; j <= typed.length; j++) costs[0][j] = j;
+  for (let i = 1; i <= expected.length; i++) {
+    for (let j = 1; j <= typed.length; j++) {
+      costs[i][j] = Math.min(costs[i - 1][j] + 1, costs[i][j - 1] + 1,
+        costs[i - 1][j - 1] + (expected[i - 1] === typed[j - 1] ? 0 : 1));
+    }
+  }
+  const pairs = [];
+  let i = expected.length, j = typed.length;
+  while (i || j) {
+    if (i && j && costs[i][j] === costs[i - 1][j - 1] + (expected[i - 1] === typed[j - 1] ? 0 : 1)) {
+      pairs.push({ expected: expected[i - 1], typed: typed[j - 1] });
+      i--;
+      j--;
+    } else if (i && costs[i][j] === costs[i - 1][j] + 1) {
+      i--;
+      pairs.push({ expected: expected[i], typed: '' });
+    } else {
+      j--;
+      pairs.push({ expected: '', typed: typed[j] });
+    }
+  }
+  return pairs.reverse();
+}
+
+// REQ-LISTEN-01, REQ-REVIEW-01
+function appendListenMark(container, text) {
+  const mark = document.createElement('mark');
+  mark.textContent = text;
+  if (!text) {
+    mark.className = 'listen-gap';
+    mark.setAttribute('aria-label', 'Missing text');
+  }
+  container.append(mark);
+}
+
+// REQ-LISTEN-01, REQ-REVIEW-01
+function showListenCorrections(sentence, answer, corrected) {
+  const review = $('listenAnswerReview');
+  $('listenAnswer').hidden = true;
+  review.hidden = false;
+  // An omitted period must not shift a misspelled last word into the punctuation slot.
+  const omitPeriod = sentence.endsWith('.') && !/\p{P}$/u.test(answer);
+  const pairs = listeningCorrections(omitPeriod ? sentence.slice(0, -1) : sentence, answer);
+  let inGap = false;
+  for (const { expected, typed } of pairs) {
+    if (expected === typed) {
+      review.append(typed);
+      corrected.append(expected);
+    } else {
+      if (typed) appendListenMark(review, typed);
+      else if (!inGap) appendListenMark(review, '');
+      if (expected) appendListenMark(corrected, expected);
+    }
+    inGap = !typed;
+  }
+  if (omitPeriod) corrected.append('.');
+}
+
+// REQ-LISTEN-01
+function renderListenFeedback(result) {
+  stopListenAudio();
+  listenRound.feedback = result;
+  $('listenAnswer').disabled = $('listenSubmit').disabled = true;
+  updateListenPlayback();
+  const feedback = $('listenFeedback');
+  feedback.replaceChildren();
+  if (result.outcome === 'correct') {
+    const perfect = document.createElement('div');
+    perfect.className = 'perfect';
+    perfect.setAttribute('aria-label', 'All answers correct');
+    perfect.textContent = '✓';
+    feedback.append(perfect);
+  } else {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Corrected text';
+    const corrected = document.createElement('p');
+    corrected.className = 'text';
+    const answer = result.outcome === 'timeout' ? $('listenAnswer').value : result.answer;
+    showListenCorrections(result.sentence, answer ?? '', corrected);
+    feedback.append(heading, corrected);
+  }
+  $('listenSubmit').hidden = true;
+  $('listenFeedback').hidden = false;
+  $('listenContinue').hidden = false;
+  $('listenContinue').disabled = false;
+  $('listenContinue').textContent = listenRound.index === listenRound.total - 1 ? 'Finish' : 'Continue';
+  $('listenContinue').focus();
+}
+
+// REQ-LISTEN-01
+$('listenPlay').onclick = () => {
+  if (!listenRound || $('listenPlay').disabled || ws.readyState !== WebSocket.OPEN) return;
+  if (!listenRound.plays) return playListenAudio(true);
+  listenRound.pending = true;
+  updateListenPlayback();
+  ws.send(JSON.stringify({ type: 'listen-replay', raceId: listenRound.raceId, index: listenRound.index }));
+};
+
+// REQ-LISTEN-01
+$('listenForm').onsubmit = (event) => {
+  event.preventDefault();
+  if (!listenRound || $('listenSubmit').disabled || ws.readyState !== WebSocket.OPEN) return;
+  $('listenSubmit').disabled = true;
+  $('listenAnswer').disabled = true;
+  ws.send(JSON.stringify({ type: 'listen-answer', raceId: listenRound.raceId,
+    index: listenRound.index, answer: $('listenAnswer').value }));
+};
+
+// REQ-LISTEN-01
+$('listenContinue').onclick = () => {
+  if (!listenRound?.feedback || $('listenContinue').disabled || ws.readyState !== WebSocket.OPEN) return;
+  $('listenContinue').disabled = true;
+  ws.send(JSON.stringify({ type: 'listen-next', raceId: listenRound.raceId, index: listenRound.index }));
+};
 
 // REQ-READING-PLAY-01, REQ-READING-TASK-01, REQ-READING-RESULT-01
 function renderReadingStep(step) {
@@ -1396,7 +1722,7 @@ function renderReadingFeedback(results) {
   if (!next.disabled) next.focus();
 }
 
-// REQ-READING-RESULT-01
+// REQ-READING-RESULT-01, REQ-LISTEN-01
 function renderReadingFinal({ players }) {
   clearInterval(readingTimer);
   readingStep = undefined;

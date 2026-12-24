@@ -267,7 +267,7 @@ function createGame({
   let {
     phase = 'lobby', finalScores = null, hostHash = null, roomCode = null, admitted = new Set(), players = new Map(), nextPlayerId = 2,
     raceMode = null, raceLength = null, difficulty = null, startDeadline = null, repeatStart = false,
-    raceId = 0, raceTexts = null, selectWords = null, readingTask = null
+    raceId = 0, raceTexts = null, selectWords = null, readingTask = null, listenTasks = null
   } = saved;
   let startTimer;
 
@@ -279,27 +279,28 @@ function createGame({
     return [...players.values()].filter((player) => player.ws);
   }
 
-  // REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01
+  // REQ-BOARD-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-SCORE-01, REQ-SCORE-02, REQ-LOBBY-HOST-01, REQ-RACE-END-01, REQ-WORD-RETRY-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-INVITE-01, REQ-LISTEN-01
   function broadcastState(joiningSocket, issuedKey) {
     const format = RACE_LENGTHS.get(raceLength);
     const isSelect = raceMode === 'select';
     const isReading = raceMode === 'reading';
+    const isListen = raceMode === 'listen';
     const state = {
       type: 'state',
       phase,
       raceId: phase === 'lobby' ? null : raceId,
       hostId: HOST_ID,
       mode: raceMode,
-      target: isReading ? readingTask.maxPoints : isSelect ? format.selectTotal : format?.target ?? null,
+      target: isListen ? listenTasks.length : isReading ? readingTask.maxPoints : isSelect ? format.selectTotal : format?.target ?? null,
       difficulty,
       lengthLabel: format?.label ?? null,
       startsInMs: startDeadline === null ? null : Math.max(0, Math.ceil(startDeadline - now())),
-      players: finalScores ?? (isSelect || isReading
+      players: finalScores ?? (isSelect || isReading || isListen
         ? connectedPlayers().map(({ id, name }) => ({ id, name })) : scoreboard())
     };
     if (phase === 'starting' && repeatStart) {
       state.demo = { durationMs: 0, turnMs: YOUR_TURN_MS, examples: [] };
-    } else if (phase === 'starting' && !isReading) {
+    } else if (phase === 'starting' && !isReading && !isListen) {
       state.demo = { durationMs: DEMO_COUNTDOWN_MS, turnMs: YOUR_TURN_MS, examples: isSelect ? selectExamples : demoExamples };
     }
     if (isReading) state.readingMinutes = readingTask.minutes;
@@ -325,10 +326,11 @@ function createGame({
       .sort((a, b) => b.score - a.score);
   }
 
-  // REQ-SESSION-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-RACE-END-01, REQ-READING-PLAY-01
+  // REQ-SESSION-01, REQ-PASSAGE-01, REQ-WORD-RETRY-01, REQ-SELECT-PLAY-01, REQ-RACE-END-01, REQ-READING-PLAY-01, REQ-LISTEN-01
   function resetPlayer(player) {
     clearTimeout(player.select?.timer);
     clearTimeout(player.reading?.timer);
+    clearTimeout(player.listen?.timer);
     Object.assign(player, {
       score: 0, passage: 0, nextAt: 0,
       taskBanks: new Map(raceTexts),
@@ -338,7 +340,8 @@ function createGame({
       lastText: null,
       round: null,
       select: raceMode === 'select' ? { outcomes: [], deadline: null, timer: undefined } : null,
-      reading: raceMode === 'reading' ? { answeredCount: 0, deadline: null, timer: undefined } : null
+      reading: raceMode === 'reading' ? { answeredCount: 0, deadline: null, timer: undefined } : null,
+      listen: raceMode === 'listen' ? { deadline: null, plays: 0, feedback: null } : null
     });
   }
 
@@ -350,10 +353,16 @@ function createGame({
     }
   }
 
-  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01, REQ-READING-TASK-01
+  // REQ-SESSION-01, REQ-SETUP-01, REQ-START-01, REQ-DEMO-01, REQ-PASSAGE-01, REQ-RACE-END-01, REQ-SELECT-BANK-01, REQ-READING-TASK-01, REQ-LISTEN-01
   function startGame(ws, mode, length, level) {
     try {
-      if (mode === 'select') {
+      if (mode === 'listen') {
+        listenTasks = readTask('listen.json').tasks;
+        if (!Array.isArray(listenTasks) || listenTasks.length !== 3 || listenTasks.some((task) =>
+          typeof task.sentence !== 'string' || !task.sentence || !/^\/assets\/listen\/sentence-[1-3]\.mp3$/.test(task.audio))) {
+          throw new Error('Listen and Repeat needs three sentences and local audio files');
+        }
+      } else if (mode === 'select') {
         selectWords = loadSelectWords(level, RACE_LENGTHS.get(length).selectTotal);
       } else if (mode === 'reading') {
         readingTask = loadReadingTask(TASK_FOLDERS.get(level));
@@ -374,7 +383,7 @@ function createGame({
     repeatStart = phase === 'finished';
     phase = 'starting';
     const countdownMs = repeatStart ? YOUR_TURN_MS
-      : mode === 'reading' ? START_COUNTDOWN_MS : DEMO_COUNTDOWN_MS + YOUR_TURN_MS;
+      : (mode === 'reading' || mode === 'listen') ? START_COUNTDOWN_MS : DEMO_COUNTDOWN_MS + YOUR_TURN_MS;
     startDeadline = now() + countdownMs;
     startTimer = setTimeout(beginRace, countdownMs);
     broadcastState();
@@ -391,9 +400,10 @@ function createGame({
     broadcastState();
   }
 
-  // REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+  // REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-LISTEN-01
   function sendRound(ws, player, startedAt = now()) {
-    if (raceMode === 'select') sendSelectWord(ws, player, startedAt);
+    if (raceMode === 'listen') sendListenTask(ws, player);
+    else if (raceMode === 'select') sendSelectWord(ws, player, startedAt);
     else if (raceMode === 'reading') {
       const reading = player.reading;
       reading.deadline = startedAt + readingTask.minutes * 60_000;
@@ -405,6 +415,68 @@ function createGame({
       reading.timer = setTimeout(expire, readingTask.minutes * 60_000);
       sendReadingStep(ws, player);
     } else sendPassage(ws, player);
+  }
+
+  // REQ-LISTEN-01, REQ-SESSION-01
+  function sendListenTask(ws, player) {
+    const index = Math.min(player.passage, listenTasks.length - 1);
+    const { listen } = player;
+    send(ws, { type: 'listen-task', raceId, index, total: listenTasks.length,
+      audio: listenTasks[index].audio, plays: listen.plays,
+      timeMs: listen.deadline === null ? null : Math.max(0, listen.deadline - now()),
+      feedback: listen.feedback, waiting: player.passage === listenTasks.length });
+  }
+
+  // REQ-LISTEN-01
+  function startListen(ws, player) {
+    const { listen } = player;
+    if (listen.plays || listen.feedback || player.passage >= listenTasks.length) return;
+    listen.plays = 1;
+    listen.deadline = now() + 60_000;
+    const expire = () => {
+      const remaining = listen.deadline - now();
+      if (remaining > 0) listen.timer = setTimeout(expire, Math.ceil(remaining));
+      else gradeListen(player.ws, player, null);
+    };
+    listen.timer = setTimeout(expire, 60_000);
+    send(ws, { type: 'listen-started', raceId, index: player.passage, timeMs: 60_000, plays: 1 });
+  }
+
+  // REQ-LISTEN-01
+  function replayListen(ws, player) {
+    const { listen } = player;
+    if (!listen.plays || listen.plays >= 3 || listen.feedback || player.passage >= listenTasks.length) return;
+    if (now() >= listen.deadline) return gradeListen(ws, player, null);
+    listen.plays++;
+    send(ws, { type: 'listen-playback', raceId, index: player.passage, plays: listen.plays });
+  }
+
+  // REQ-LISTEN-01
+  function gradeListen(ws, player, answer) {
+    const { listen, passage: index } = player;
+    if (listen.deadline === null || listen.feedback || index >= listenTasks.length) return;
+    clearTimeout(listen.timer);
+    listen.timer = undefined;
+    const sentence = listenTasks[index].sentence;
+    const outcome = answer === null || now() >= listen.deadline ? 'timeout'
+      : (answer === sentence || (sentence.endsWith('.') && answer === sentence.slice(0, -1))) ? 'correct' : 'incorrect';
+    listen.feedback = { type: 'listen-result', raceId, index, outcome, sentence, answer: answer ?? '' };
+    listen.deadline = null;
+    if (outcome === 'correct') player.score++;
+    send(ws, listen.feedback);
+  }
+
+  // REQ-LISTEN-01, REQ-RACE-END-01
+  function continueListen(ws, player) {
+    if (!player.listen.feedback || player.passage >= listenTasks.length) return;
+    player.passage++;
+    if (player.passage === listenTasks.length) {
+      if (finishFixedRaceIfReady()) broadcastState();
+      else send(ws, { type: 'listen-waiting', raceId });
+    } else {
+      player.listen = { deadline: null, plays: 0, feedback: null };
+      sendListenTask(ws, player);
+    }
   }
 
   // REQ-READING-PLAY-01, REQ-RACE-END-01
@@ -511,9 +583,9 @@ function createGame({
     }
   }
 
-  // REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01
+  // REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-READING-RESULT-01, REQ-LISTEN-01
   function finishFixedRaceIfReady() {
-    const total = raceMode === 'select' ? selectWords.length : readingTask?.steps.length;
+    const total = raceMode === 'listen' ? listenTasks.length : raceMode === 'select' ? selectWords.length : readingTask?.steps.length;
     const connected = connectedPlayers();
     if (phase !== 'running' || !total || !connected.length
       || !connected.every((player) => player.passage === total)) return false;
@@ -521,17 +593,18 @@ function createGame({
     return true;
   }
 
-  // REQ-SCORE-01, REQ-BOARD-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01
+  // REQ-SCORE-01, REQ-BOARD-01, REQ-SELECT-RESULT-01, REQ-READING-RESULT-01, REQ-LISTEN-01
   function finishGame() {
     for (const player of players.values()) {
       clearTimeout(player.select?.timer);
       clearTimeout(player.reading?.timer);
+      clearTimeout(player.listen?.timer);
     }
     finalScores = scoreboard(raceMode === 'select');
     phase = 'finished';
   }
 
-  // REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01
+  // REQ-RACE-END-01, REQ-SESSION-01, REQ-START-01, REQ-SETUP-01, REQ-BOARD-01, REQ-PASSAGE-01, REQ-SELECT-PLAY-01, REQ-SELECT-RESULT-01, REQ-READING-PLAY-01, REQ-LISTEN-01
   function resetLobby() {
     clearTimeout(startTimer);
     startTimer = undefined;
@@ -545,6 +618,7 @@ function createGame({
     raceTexts = null;
     selectWords = null;
     readingTask = null;
+    listenTasks = null;
     resetRoster();
   }
 
@@ -558,11 +632,13 @@ function createGame({
     raceId = 0;
   }
 
-  // REQ-SESSION-01, REQ-REVIEW-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+  // REQ-SESSION-01, REQ-REVIEW-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-LISTEN-01
   // Replay the private view without dealing a new task, awarding points or restarting clocks.
   function resumeRound(ws, player) {
     const { passage: index, select, reading } = player;
-    if (select) {
+    if (player.listen) {
+      sendListenTask(ws, player);
+    } else if (select) {
       const wordIndex = Math.min(index, selectWords.length - 1);
       const remaining = Math.max(0, Math.ceil(select.deadline - now()));
       showSelectWord(ws, player, wordIndex, remaining);
@@ -633,7 +709,7 @@ function createGame({
     broadcastState(ws, issuedKey);
   }
 
-  // REQ-HOST-01, REQ-SITES-01
+  // REQ-HOST-01, REQ-SITES-01, REQ-LISTEN-01
   function receive(ws, msg) {
     if (!msg || typeof msg !== 'object') return;
 
@@ -655,9 +731,9 @@ function createGame({
 
     // REQ-LOBBY-HOST-01, REQ-SETUP-01, REQ-START-01, REQ-READING-TASK-01
     if (msg.type === 'start') {
-      const validModeAndLength = msg.mode === 'reading' ? msg.length == null
+      const validModeAndLength = msg.mode === 'listen' ? msg.length == null && msg.difficulty == null : msg.mode === 'reading' ? msg.length == null
         : (msg.mode === 'race' || msg.mode === 'select') && RACE_LENGTHS.has(msg.length);
-      const validLevel = msg.mode === 'reading' ? ['B2', 'C2'].includes(msg.difficulty) : TASK_FOLDERS.has(msg.difficulty);
+      const validLevel = msg.mode === 'listen' ? msg.difficulty == null : msg.mode === 'reading' ? ['B2', 'C2'].includes(msg.difficulty) : TASK_FOLDERS.has(msg.difficulty);
       if (phase === 'lobby' && player.id === HOST_ID && validModeAndLength && validLevel) {
         startGame(ws, msg.mode, msg.length ?? null, msg.difficulty);
       }
@@ -688,6 +764,15 @@ function createGame({
 
     // REQ-PASSAGE-02, REQ-RACE-END-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
     if (phase !== 'running' || msg.raceId !== raceId || msg.index !== player.passage) return;
+
+    // REQ-LISTEN-01
+    if (raceMode === 'listen') {
+      if (msg.type === 'listen-start') startListen(ws, player);
+      if (msg.type === 'listen-replay') replayListen(ws, player);
+      if (msg.type === 'listen-answer' && typeof msg.answer === 'string' && msg.answer.length <= 1000) gradeListen(ws, player, msg.answer);
+      if (msg.type === 'listen-next') continueListen(ws, player);
+      return;
+    }
 
     // REQ-SELECT-PLAY-01
     if (raceMode === 'select') {
@@ -770,7 +855,7 @@ function createGame({
     broadcastState();
   }
 
-  // REQ-SITES-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01
+  // REQ-SITES-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-LISTEN-01
   // A request-driven host catches up on the same deadlines as the Node timers.
   function tick() {
     let changed = false;
@@ -784,6 +869,10 @@ function createGame({
         gradeSelectWord(player.ws, player, null);
         changed = true;
       }
+      if (player.listen?.deadline !== null && player.listen?.deadline !== undefined && now() >= player.listen.deadline) {
+        gradeListen(player.ws, player, null);
+        changed = true;
+      }
       if (player.reading && player.passage < readingTask.steps.length && now() >= player.reading.deadline) {
         completeReading(player.ws, player);
         changed = true;
@@ -792,10 +881,10 @@ function createGame({
     return changed;
   }
 
-  // REQ-SITES-01, REQ-SESSION-01, REQ-INVITE-01, REQ-RACE-END-01, REQ-START-01
+  // REQ-SITES-01, REQ-SESSION-01, REQ-INVITE-01, REQ-RACE-END-01, REQ-START-01, REQ-LISTEN-01
   function snapshot() {
     return { phase, finalScores, hostHash, roomCode, admitted, players, nextPlayerId, raceMode, raceLength, difficulty, repeatStart,
-      startDeadline, raceId, raceTexts, selectWords, readingTask };
+      startDeadline, raceId, raceTexts, selectWords, readingTask, listenTasks };
   }
 
   return { receive, disconnect, tick, snapshot, broadcastState, resumeRound, expireSession };

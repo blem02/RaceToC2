@@ -47,7 +47,7 @@ async function digest(key) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// REQ-SITES-01, REQ-SESSION-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-INVITE-01
+// REQ-SITES-01, REQ-SESSION-01, REQ-START-01, REQ-SELECT-PLAY-01, REQ-READING-PLAY-01, REQ-INVITE-01, REQ-LISTEN-01
 function applyRequest(saved, hash, { tab, action, view }, now, roomCode) {
   const createRoomCode = () => roomCode ?? crypto.randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase();
   const migrating = saved.hostHash && !saved.roomCode;
@@ -92,13 +92,13 @@ function applyRequest(saved, hash, { tab, action, view }, now, roomCode) {
   if (joining && !player) return { state, changed: false, messages };
   // A poll may discover a new round or timeout first. Only replay on an actual view change.
   const current = player && phase === 'running'
-    ? [raceId, player.passage, player.nextAt, player.select?.outcomes.length, player.reading?.answeredCount].join('/')
+    ? [raceId, player.passage, player.nextAt, player.select?.outcomes.length, player.reading?.answeredCount, player.listen?.plays, player.listen?.feedback?.outcome].join('/')
     : null;
   if (player && current && current !== view && !messages.some((m) => m.type !== 'state')) {
     game.resumeRound(ws, player);
   }
   if (player && !messages.some((m) => m.type === 'state')) game.broadcastState();
-  const deadline = startDeadline ?? player?.select?.deadline ?? player?.reading?.deadline;
+  const deadline = startDeadline ?? player?.select?.deadline ?? player?.reading?.deadline ?? player?.listen?.deadline;
   const pollAfter = deadline > now ? Math.min(850, Math.max(100, deadline - now)) : 1000;
   return { state, changed, messages, view: current, pollAfter };
 }
@@ -295,6 +295,12 @@ export default {
         return roomPage({ room, entry, invite, legacyActive: Boolean(legacy.saved.hostHash),
           sessionId: entry === 'missing' && room !== 'legacy' ? 'expired' : lobby.sessionId });
       }
+    }
+    // REQ-LISTEN-01, REQ-SITES-01
+    if (Object.hasOwn(listeningAudio, path)) {
+      const binary = atob(listeningAudio[path]);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      return new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=86400' } });
     }
     if (path === '/assets/game.css') return new Response(style, { headers: { 'Content-Type': 'text/css; charset=utf-8' } });
     if (path === '/assets/reading-spiral.png') {

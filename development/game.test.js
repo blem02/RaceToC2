@@ -123,6 +123,13 @@ test('requires a display name and shares validated vehicle choices', { timeout: 
 function loadGameView(elements, browserGlobals = {}) {
   const html = readFileSync(path.join(__dirname, '../game/index.html'), 'utf8');
   const [, script] = html.match(/<script>([\s\S]+?)<\/script>/);
+  // REQ-LISTEN-01: include the fourth mode in the shared browser fixture.
+  elements.listenMode ??= { setAttribute() {} };
+  elements.modeChoices ??= {
+    children: ['raceMode', 'selectMode', 'readingMode', 'listenMode'].map(id => elements[id] ??= {}),
+    style: { setProperty() {} }
+  };
+  elements.nextMode ??= { setAttribute() {} };
   // Run the served script with just the DOM methods needed by the tested controls.
   const stubBoard = elements.board?.insertBefore ? '' : 'renderRaceBoard = (...args) => globalThis.onBoardRender?.(...args);';
   return runInNewContext(`${script}
