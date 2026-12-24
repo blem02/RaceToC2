@@ -358,10 +358,11 @@ function createGame({
     try {
       if (mode === 'listen') {
         listenTasks = readTask('listen.json').tasks;
-        if (!Array.isArray(listenTasks) || listenTasks.length !== 3 || listenTasks.some((task) =>
-          typeof task.sentence !== 'string' || !task.sentence || !/^\/assets\/listen\/sentence-[1-3]\.mp3$/.test(task.audio))) {
-          throw new Error('Listen and Repeat needs three sentences and local audio files');
+        if (!Array.isArray(listenTasks) || listenTasks.length !== 15 || listenTasks.some((task) =>
+          typeof task.sentence !== 'string' || !task.sentence || !/^\/assets\/listen\/sentence-(?:[1-9]|1[0-5])\.mp3$/.test(task.audio))) {
+          throw new Error('Listen and Repeat needs 15 sentences and local audio files');
         }
+        listenTasks = shuffle(listenTasks);
       } else if (mode === 'select') {
         selectWords = loadSelectWords(level, RACE_LENGTHS.get(length).selectTotal);
       } else if (mode === 'reading') {
@@ -455,6 +456,7 @@ function createGame({
   function gradeListen(ws, player, answer) {
     const { listen, passage: index } = player;
     if (listen.deadline === null || listen.feedback || index >= listenTasks.length) return;
+    answer = answer?.trim() ?? null;
     clearTimeout(listen.timer);
     listen.timer = undefined;
     const sentence = listenTasks[index].sentence;

@@ -18,6 +18,17 @@
   .text input.ok, .perfect { border-color: #2a9d3f; background: #e6f7e9; }
   .text input.bad, mark { border-color: #d33; background: #fde8e8; }
   mark { color: #8c1818; border-radius: 3px; }
+  #listenFeedback:has(.text) {
+    margin: 18px 0;
+    padding: 14px;
+    border: 1px solid #d33;
+    border-radius: 8px;
+    background: #fde8e8;
+    color: #8c1818;
+  }
+  #listenFeedback h3 { margin: 0 0 8px; }
+  #listenFeedback .text { margin: 0; padding: 0; border: 0; }
+  #listenFeedback mark { color: inherit; background: transparent; }
   .perfect { margin: 18px 0; padding: 14px; border-radius: 8px; text-align: center; color: #196c2c; }
   button { font: inherit; padding: 6px 14px; cursor: pointer; }
   .loading-dots { display: inline-block; }
@@ -988,7 +999,7 @@ function showRaceBriefing({ mode, lengthLabel, difficulty, target, startsInMs, r
     const title = $('raceBriefingTitle');
     const isSelect = mode === 'select';
     if (mode === 'listen') {
-      title.textContent = 'Listen and Repeat · 3 tasks';
+      title.textContent = 'Listen and Repeat · 15 tasks';
       $('raceBriefingRules').textContent = 'Type each sentence exactly, including capital letters and punctuation. You have one minute and two replays per sentence. A correct answer earns one point. Press Continue after the feedback. The highest score wins.';
     } else if (mode === 'reading') {
       title.textContent = `Interactive Reading · ${difficulty}`;
@@ -1507,7 +1518,7 @@ function renderListenFeedback(result) {
     heading.textContent = 'Corrected text';
     const corrected = document.createElement('p');
     corrected.className = 'text';
-    const answer = result.outcome === 'timeout' ? $('listenAnswer').value : result.answer;
+    const answer = result.outcome === 'timeout' ? $('listenAnswer').value.trim() : result.answer;
     showListenCorrections(result.sentence, answer ?? '', corrected);
     feedback.append(heading, corrected);
   }
@@ -1529,13 +1540,21 @@ $('listenPlay').onclick = () => {
 };
 
 // REQ-LISTEN-01
+$('listenAnswer').onkeydown = (event) => {
+  if (event.key !== 'Enter' || event.isComposing || event.shiftKey
+    || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+  event.preventDefault();
+  if (!event.repeat && !$('listenSubmit').disabled) $('listenForm').requestSubmit();
+};
+
+// REQ-LISTEN-01
 $('listenForm').onsubmit = (event) => {
   event.preventDefault();
   if (!listenRound || $('listenSubmit').disabled || ws.readyState !== WebSocket.OPEN) return;
   $('listenSubmit').disabled = true;
   $('listenAnswer').disabled = true;
   ws.send(JSON.stringify({ type: 'listen-answer', raceId: listenRound.raceId,
-    index: listenRound.index, answer: $('listenAnswer').value }));
+    index: listenRound.index, answer: $('listenAnswer').value.trimEnd() }));
 };
 
 // REQ-LISTEN-01

@@ -273,19 +273,22 @@ test('Sites builds independently and preserves one host and timed progress acros
   // Continue with the new tab identity so the old connection cannot submit.
   const answerListen = (type, index, fields = {}) => post('d', 'listen-return',
     { type, raceId: listenStart.raceId, index, ...fields }, listenRoom.endpoint);
-  await answerListen('listen-answer', 0, { answer: listenTasks[0].sentence });
+  const transcript = task => listenTasks.find(item => item.audio === task.audio).sentence;
+  await answerListen('listen-answer', 0, { answer: transcript(firstSentence) });
   await answerListen('listen-next', 0);
   await answerListen('listen-start', 1);
   now += 60000;
   const [expiredSentence] = await post('d', 'listen-return', undefined, listenRoom.endpoint);
   assert.equal(expiredSentence.feedback.outcome, 'timeout');
-  assert.equal(expiredSentence.feedback.sentence, listenTasks[1].sentence);
-  await answerListen('listen-next', 1);
-  await answerListen('listen-start', 2);
-  await answerListen('listen-answer', 2, { answer: listenTasks[2].sentence });
-  const [listenFinal] = await answerListen('listen-next', 2);
-  assert.equal(listenFinal.phase, 'finished');
-  assert.equal(listenFinal.players[0].score, 2);
+  assert.equal(expiredSentence.feedback.sentence, transcript(expiredSentence));
+  let [currentTask] = await answerListen('listen-next', 1);
+  for (let index = 2; index < listenTasks.length; index++) {
+    await answerListen("listen-start", index);
+    await answerListen("listen-answer", index, { answer: transcript(currentTask) });
+    [currentTask] = await answerListen("listen-next", index);
+  }
+  assert.equal(currentTask.phase, 'finished');
+  assert.equal(currentTask.players[0].score, 14);
   for (const { audio } of listenTasks) {
     const audioResponse = await worker.fetch(new Request(origin + audio), { DB });
     assert.equal(audioResponse.headers.get('content-type'), 'audio/mpeg');

@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const gameAssets = new Map([
   ['/assets/game.css', 'text/css; charset=utf-8'],
   ['/assets/reading-spiral.png', 'image/png'],
-  ...[1, 2, 3].map((id) => [`/assets/listen/sentence-${id}.mp3`, 'audio/mpeg']),
+  ...require("../tasks/listen.json").tasks.map(({ audio }) => [audio, "audio/mpeg"]),
 ]);
 // ---------------------------------------------------------------
 // HTTP + WebSocket

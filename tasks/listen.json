@@ -20,6 +20,78 @@
       "sentence": "The students discussed the results of their experiment.",
       "audio": "/assets/listen/sentence-3.mp3",
       "generationId": "fPpWPADGOeT1PUTGAkeL"
+    },
+    {
+      "id": "sentence-4",
+      "sentence": "The bus stops outside the museum.",
+      "audio": "/assets/listen/sentence-4.mp3",
+      "generationId": "okMoiPA4K33ZhrE4zL2K"
+    },
+    {
+      "id": "sentence-5",
+      "sentence": "Please leave your coat by the door.",
+      "audio": "/assets/listen/sentence-5.mp3",
+      "generationId": "xAjqA4jyJ0Cu1fhJLNuI"
+    },
+    {
+      "id": "sentence-6",
+      "sentence": "We planted tomatoes behind the kitchen.",
+      "audio": "/assets/listen/sentence-6.mp3",
+      "generationId": "nErNHkF43ecXh12Z58lm"
+    },
+    {
+      "id": "sentence-7",
+      "sentence": "The train arrived just before sunset.",
+      "audio": "/assets/listen/sentence-7.mp3",
+      "generationId": "xMfWTzpuRPRESzhiW9t3"
+    },
+    {
+      "id": "sentence-8",
+      "sentence": "She borrowed a camera from her cousin.",
+      "audio": "/assets/listen/sentence-8.mp3",
+      "generationId": "K5dXUSHrT04KngqNQIGH"
+    },
+    {
+      "id": "sentence-9",
+      "sentence": "Our teacher explained how clouds form.",
+      "audio": "/assets/listen/sentence-9.mp3",
+      "generationId": "HYGizr1st8vvV4vR0bUL"
+    },
+    {
+      "id": "sentence-10",
+      "sentence": "The swimming pool opens after lunch.",
+      "audio": "/assets/listen/sentence-10.mp3",
+      "generationId": "idukWNy4pYSupTKovEzN"
+    },
+    {
+      "id": "sentence-11",
+      "sentence": "They moved the piano into the hall.",
+      "audio": "/assets/listen/sentence-11.mp3",
+      "generationId": "LjC2gEMdRCwiN4voO9Dx"
+    },
+    {
+      "id": "sentence-12",
+      "sentence": "A narrow path leads down to the beach.",
+      "audio": "/assets/listen/sentence-12.mp3",
+      "generationId": "2gYnTGhx85QLNCRaGo8g"
+    },
+    {
+      "id": "sentence-13",
+      "sentence": "The children built a bridge out of sticks.",
+      "audio": "/assets/listen/sentence-13.mp3",
+      "generationId": "oQK580QKK1JHvxD0r3GS"
+    },
+    {
+      "id": "sentence-14",
+      "sentence": "Everyone must return their books by Friday.",
+      "audio": "/assets/listen/sentence-14.mp3",
+      "generationId": "Wdrtw3Jiba0F2QF9x0d3"
+    },
+    {
+      "id": "sentence-15",
+      "sentence": "We postponed the picnic because of the rain.",
+      "audio": "/assets/listen/sentence-15.mp3",
+      "generationId": "W53saZFQqErMlEEbPMTo"
     }
   ]
 }
